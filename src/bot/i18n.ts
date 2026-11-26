@@ -108,7 +108,7 @@ const ru = {
   choose_team: "Для какой команды?",
 
   schedule_usage:
-    "Формат: /newschedule ДНИ ЧЧ:ММ МЕСТ Место\nПример: /newschedule ср,пт 19:00 12 Спортзал колледжа\nСсылку на карту можно добавить в конце после места.\nДни: пн, вт, ср, чт, пт, сб, вс (или цифры 1–7)\nЧерез неделю: добавьте /2 к дням, например пт/2 (раз в 3 недели — /3, раз в 4 — /4). Чтобы начать со следующей недели, добавьте +: пт/2+",
+    "Формат: /newschedule ДНИ ЧЧ:ММ МЕСТ Место\nПример: /newschedule ср,пт 19:00 12 Спортзал колледжа\nСсылку на карту можно добавить в конце после места.\nДни: пн, вт, ср, чт, пт, сб, вс (или цифры 1–7)\nЧерез неделю: добавьте /2 к дням, например пт/2 (раз в 3 недели — /3, раз в 4 — /4). Чтобы начать со следующей недели, добавьте + в конце дней: пт+ (каждую неделю) или пт/2+ (раз в 2 недели)",
   schedule_bad_day:
     "Не понимаю день недели «{day}». Используйте: пн, вт, ср, чт, пт, сб, вс или цифры 1–7.",
   schedule_bad_time: "Время указано неверно. Пример: 19:00",
@@ -210,7 +210,7 @@ const ru = {
   btn_guests: "Иду с кем-то",
   btn_no_names: "Без имён",
   guest_unnamed: "Гость",
-  poll_guest: "{name} (гость: {host})",
+  poll_guest: "{name} (гость от {host})",
   cb_guests_dm: "Продолжим в личных сообщениях",
   cb_guests_nodm: "Откройте бота в личных сообщениях, нажмите Старт и повторите.",
   guests_ask: "Сколько человек вы приведёте с собой на тренировку {when}?",
@@ -218,6 +218,10 @@ const ru = {
     "Напишите имена гостей через запятую (например: Аня, Борис) или нажмите «Без имён».",
   guests_done: "Готово. Гостей: {n}. Мест подтверждено: {in}, в очереди: {queued}.",
   guests_toomany: "Слишком много гостей: максимум 10 на тренировку.",
+  guests_yours: "Ваши гости на этой тренировке (нажмите, чтобы убрать):",
+  btn_remove_guest: "❌ {name}",
+  guest_removed: "Гость убран.",
+  guest_remove_none: "Этого гостя уже нет в списке.",
   promoted_guest_dm: "Освободилось место для вашего гостя {name}: тренировка {when} ({team}).",
 
   lang_choose_user: "Language / Keel / Язык:",
@@ -317,7 +321,7 @@ const en: typeof ru = {
   choose_team: "Which team?",
 
   schedule_usage:
-    "Format: /newschedule DAYS HH:MM PLACES Place\nExample: /newschedule wed,fri 19:00 12 College gym\nYou can add a map link at the end, after the place.\nDays: mon, tue, wed, thu, fri, sat, sun (or numbers 1–7)\nEvery other week: add /2 to the days, e.g. fri/2 (every 3 weeks — /3, every 4 — /4). To start from next week add +: fri/2+",
+    "Format: /newschedule DAYS HH:MM PLACES Place\nExample: /newschedule wed,fri 19:00 12 College gym\nYou can add a map link at the end, after the place.\nDays: mon, tue, wed, thu, fri, sat, sun (or numbers 1–7)\nEvery other week: add /2 to the days, e.g. fri/2 (every 3 weeks — /3, every 4 — /4). To start from next week add + after the days: fri+ (weekly) or fri/2+ (every other week)",
   schedule_bad_day:
     "I don't understand the weekday “{day}”. Use: mon, tue, wed, thu, fri, sat, sun or numbers 1–7.",
   schedule_bad_time: "The time looks invalid. Example: 19:00",
@@ -427,6 +431,10 @@ const en: typeof ru = {
     "Send the guests' names separated by commas (e.g. Anna, Boris) or press “No names”.",
   guests_done: "Done. Guests: {n}. Spots confirmed: {in}, on the waiting list: {queued}.",
   guests_toomany: "Too many guests: 10 per training at most.",
+  guests_yours: "Your guests for this training (tap to remove):",
+  btn_remove_guest: "❌ {name}",
+  guest_removed: "Guest removed.",
+  guest_remove_none: "This guest is already gone from the list.",
   promoted_guest_dm: "A spot opened up for your guest {name}: training on {when} ({team}).",
 
   lang_choose_user: "Language / Keel / Язык:",
@@ -526,7 +534,7 @@ const et: typeof ru = {
   choose_team: "Millise meeskonna jaoks?",
 
   schedule_usage:
-    "Vorming: /newschedule PÄEVAD HH:MM PLACES Koht\nNäide: /newschedule k,r 19:00 12 Kolledži spordisaal\nKaardilingi võib lisada lõppu, koha järele.\nPäevad: e, t, k, n, r, l, p (või numbrid 1–7)\nIga teine nädal: lisa päevadele /2, nt r/2 (iga 3. nädal — /3, iga 4. — /4). Et alustada järgmisest nädalast, lisa +: r/2+",
+    "Vorming: /newschedule PÄEVAD HH:MM PLACES Koht\nNäide: /newschedule k,r 19:00 12 Kolledži spordisaal\nKaardilingi võib lisada lõppu, koha järele.\nPäevad: e, t, k, n, r, l, p (või numbrid 1–7)\nIga teine nädal: lisa päevadele /2, nt r/2 (iga 3. nädal — /3, iga 4. — /4). Et alustada järgmisest nädalast, lisa päevadele +: r+ (iga nädal) või r/2+ (iga teine nädal)",
   schedule_bad_day:
     "Ma ei saa nädalapäevast „{day}” aru. Kasuta: e, t, k, n, r, l, p või numbreid 1–7.",
   schedule_bad_time: "Kellaaeg tundub vale. Näide: 19:00",
@@ -628,7 +636,7 @@ const et: typeof ru = {
   btn_guests: "Tulen kellegagi",
   btn_no_names: "Ilma nimedeta",
   guest_unnamed: "Külaline",
-  poll_guest: "{name} (külaline: {host})",
+  poll_guest: "{name} (külaline, tõi {host})",
   cb_guests_dm: "Jätkame privaatsõnumites",
   cb_guests_nodm: "Ava bot privaatvestluses, vajuta Start ja proovi uuesti.",
   guests_ask: "Mitu inimest tood treeningule {when} kaasa?",
@@ -636,6 +644,10 @@ const et: typeof ru = {
     "Saada külaliste nimed komadega eraldatult (nt Anna, Boris) või vajuta „Ilma nimedeta”.",
   guests_done: "Valmis. Külalisi: {n}. Kohti kinnitatud: {in}, ootejärjekorras: {queued}.",
   guests_toomany: "Liiga palju külalisi: maksimaalselt 10 treeningu kohta.",
+  guests_yours: "Sinu külalised sellel treeningul (vajuta, et eemaldada):",
+  btn_remove_guest: "❌ {name}",
+  guest_removed: "Külaline eemaldatud.",
+  guest_remove_none: "Seda külalist enam nimekirjas pole.",
   promoted_guest_dm: "Vabanes koht sinu külalisele {name}: treening {when} ({team}).",
 
   lang_choose_user: "Language / Keel / Язык:",

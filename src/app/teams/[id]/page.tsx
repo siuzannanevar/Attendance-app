@@ -11,6 +11,7 @@ import { loadSeatsMany, splitSeats, type Seat } from "@/lib/seats";
 import { loadWho } from "@/lib/who";
 import TeamCalendar, { type CalItem, type CalKind } from "@/components/TeamCalendar";
 import { createEventAction, deleteEventAction } from "./event-actions";
+import StatsTab, { STATS_COUNTS } from "./StatsTab";
 import {
   addGuestsAction,
   addScheduleAction,
@@ -28,7 +29,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const TABS = ["trainings", "calendar", "schedule", "members"] as const;
+const TABS = ["trainings", "calendar", "schedule", "members", "stats"] as const;
 type Tab = (typeof TABS)[number];
 
 // Сообщения после действий: код из адреса → текст и цвет
@@ -72,6 +73,7 @@ const NOTICES: Record<string, { key: WebKey; ok: boolean }> = {
   guests_many: { key: "n_guests_many", ok: false },
   event_created: { key: "n_event_created", ok: true },
   event_deleted: { key: "n_event_deleted", ok: true },
+  stats_saved: { key: "n_stats_saved", ok: true },
 };
 
 // Части даты для «карточки-календаря»
@@ -89,10 +91,10 @@ function dateParts(date: Date, tz: string, lang: Lang) {
 
 export default async function TeamPage(props: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ n?: string; tab?: string; edit?: string }>;
+  searchParams: Promise<{ n?: string; tab?: string; edit?: string; count?: string }>;
 }) {
   const { id } = await props.params;
-  const { n, tab: tabParam, edit } = await props.searchParams;
+  const { n, tab: tabParam, edit, count: countParam } = await props.searchParams;
   const user = await getCurrentUser();
   if (!user) redirect("/");
   if (!/^\d+$/.test(id)) notFound();
@@ -114,11 +116,13 @@ export default async function TeamPage(props: {
     member_removed: "members", org_added: "members", org_removed: "members",
     plays_on: "members", plays_off: "members", owner_only: "members", self: "members",
     event_created: "calendar", event_deleted: "calendar", event_badmap: "calendar",
+    stats_saved: "stats",
   };
   const editId = isAdmin && edit && /^\d+$/.test(edit) ? edit : null; // какой день расписания сейчас правится
   const wanted = tabParam ?? (n ? TAB_BY_NOTICE[n] : undefined);
   let tab: Tab = (TABS as readonly string[]).includes(wanted ?? "") ? (wanted as Tab) : "trainings";
-  if (tab === "members" && !isAdmin) tab = "trainings"; // игрокам вкладка «Участники» недоступна
+  if ((tab === "members" || tab === "stats") && !isAdmin) tab = "trainings"; // игрокам вкладки «Участники» и «Статистика» недоступны
+  const statsCount = STATS_COUNTS.includes(Number(countParam)) ? Number(countParam) : STATS_COUNTS[0];
 
   const base = `/teams/${id}`;
   const menuItems: MenuItem[] = [
@@ -126,11 +130,12 @@ export default async function TeamPage(props: {
     { href: `${base}?tab=calendar`, label: wt(lang, "cal_title"), active: tab === "calendar" },
     { href: `${base}?tab=schedule`, label: wt(lang, "schedule"), active: tab === "schedule" },
     ...(isAdmin ? [{ href: `${base}?tab=members`, label: wt(lang, "members"), active: tab === "members" }] : []),
+    ...(isAdmin ? [{ href: `${base}?tab=stats`, label: wt(lang, "nav_stats"), active: tab === "stats" }] : []),
     { href: "/dashboard", label: wt(lang, "back") },
   ];
 
   const slots = await sql`
-    select id, weekday, start_time, place, map_url, needed_players, week_interval
+    select id, weekday, start_time, place, map_url, needed_players, week_interval, week_anchor
     from schedules
     where team_id = ${team.id} and active
     order by weekday, start_time`;
@@ -243,6 +248,12 @@ export default async function TeamPage(props: {
     const day = dt.toISOString().slice(0, 10);
     for (const s of slots) {
       if (Number(s.weekday) !== isoDay) continue;
+      // «раз в N недель» и «со следующей недели»: считаем недели от понедельника отсчёта, как планировщик
+      const anchorMs = Date.UTC(
+        s.week_anchor.getUTCFullYear(), s.week_anchor.getUTCMonth(), s.week_anchor.getUTCDate()
+      );
+      const diffDays = Math.round((dt.getTime() - anchorMs) / 86400000);
+      if (diffDays < 0 || Math.floor(diffDays / 7) % Number(s.week_interval) !== 0) continue;
       const time = String(s.start_time).slice(0, 5);
       const stamp = `${day} ${time}`;
       if (stamp <= nowStamp || existingStamps.has(stamp)) continue;
@@ -299,7 +310,7 @@ export default async function TeamPage(props: {
           items: menuItems,
         }}
       />
-      <main className="container">
+      <main className={tab === "stats" ? "container container-wide" : "container"}>
         <Link href="/dashboard" className="back">
           {wt(lang, "back")}
         </Link>
@@ -957,6 +968,10 @@ export default async function TeamPage(props: {
               })}
             </div>
           </section>
+        )}
+
+        {isAdmin && tab === "stats" && (
+          <StatsTab teamId={String(team.id)} timezone={team.timezone} lang={lang} count={statsCount} base={base} />
         )}
 
         <p className="faint small" style={{ marginTop: 28 }}>

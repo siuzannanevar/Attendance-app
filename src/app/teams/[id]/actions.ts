@@ -103,11 +103,11 @@ export async function addScheduleAction(formData: FormData): Promise<void> {
   if (mapRaw && !mapUrl) done(teamId, "sched_badmap");
   if (days.length === 0 || !/^\d{1,2}:\d{2}$/.test(time)) done(teamId, "err");
 
-  // «раз в N недель»: добавляем к дням суффикс /N (и «+» — начать со следующей недели)
+  // «раз в N недель»: добавляем к дням суффикс /N; «+» — начать со следующей недели (работает и для еженедельных)
   const every = Number(formData.get("every") ?? 1);
   const interval = every >= 2 && every <= 4 ? every : 1;
-  const startNext = interval > 1 && formData.get("start_next") === "1";
-  const daysSpec = days.join(",") + (interval > 1 ? `/${interval}${startNext ? "+" : ""}` : "");
+  const startNext = formData.get("start_next") === "1";
+  const daysSpec = days.join(",") + (interval > 1 ? `/${interval}` : "") + (startNext ? "+" : "");
 
   const lang: Lang = isLang(user.language) ? user.language : (team.language as Lang);
   const text = await runAction(bot.api, "schedule", team, user.id, lang, `${daysSpec} ${time} ${need} ${place} ${mapUrl ?? ""}`);
@@ -221,6 +221,61 @@ export async function togglePlaysAction(formData: FormData): Promise<void> {
   const { user } = await requireMember(teamId, true);
   const plays = await togglePlays(bot.api, teamId, user.id);
   done(teamId, plays === null ? "err" : plays ? "plays_on" : "plays_off");
+}
+
+// ---------- Статистика: сохранить отметки «был» и «оплатил» (только организатор, только прошедшие тренировки)
+export async function saveAttendanceAction(formData: FormData): Promise<void> {
+  const teamId = String(formData.get("team") ?? "");
+  const { user } = await requireMember(teamId, true);
+
+  // Какие тренировки и игроки были в таблице; отметка = галочка стоит. Всё остальное — снята.
+  const trIds = [...new Set(formData.getAll("tr").map(String).filter((x) => /^\d+$/.test(x)))];
+  const userIds = [...new Set(formData.getAll("u").map(String).filter((x) => /^\d+$/.test(x)))];
+  if (trIds.length === 0 || userIds.length === 0 || trIds.length > 200 || userIds.length > 500) done(teamId, "err");
+
+  // Проверяем, что тренировки и игроки действительно из этой команды, а тренировки уже начались
+  const okTr = new Set(
+    (await sql`
+      select id from trainings
+      where team_id = ${teamId} and id in ${sql(trIds)} and starts_at <= now()`).map((r) => String(r.id))
+  );
+  const okUsers = new Set(
+    (await sql`
+      select user_id from memberships
+      where team_id = ${teamId} and user_id in ${sql(userIds)}`).map((r) => String(r.user_id))
+  );
+
+  const rows: { training_id: string; user_id: string; attended: boolean; paid: boolean; marked_by: string }[] = [];
+  for (const tid of trIds) {
+    if (!okTr.has(tid)) continue;
+    for (const uid of userIds) {
+      if (!okUsers.has(uid)) continue;
+      rows.push({
+        training_id: tid,
+        user_id: uid,
+        attended: formData.has(`a:${tid}:${uid}`),
+        paid: formData.has(`p:${tid}:${uid}`),
+        marked_by: String(user.id),
+      });
+    }
+  }
+
+  try {
+    for (let i = 0; i < rows.length; i += 500) {
+      const chunk = rows.slice(i, i + 500);
+      await sql`
+        insert into attendance ${sql(chunk, "training_id", "user_id", "attended", "paid", "marked_by")}
+        on conflict (training_id, user_id) do update set
+          attended = excluded.attended,
+          paid = excluded.paid,
+          marked_by = excluded.marked_by,
+          updated_at = now()`;
+    }
+  } catch (e) {
+    console.error("saveAttendance:", e); // например, не выполнена миграция 015
+    done(teamId, "err");
+  }
+  done(teamId, "stats_saved");
 }
 
 // ---------- «Иду с кем-то»: добавить гостей / убрать гостя

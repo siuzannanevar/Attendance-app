@@ -11,8 +11,9 @@ import { splitPlaceAndMap } from "@/lib/map-url";
 
 type Row = Record<string, any>;
 
-// «ср,пт 19:00 12 Место»; «пт/2 19:00 12 Место» — раз в 2 недели; «пт/2+» — начать со следующей недели
-const SCHEDULE_RE = /^([\p{L}\d]+(?:\s*,\s*[\p{L}\d]+)*(?:\/\d\+?)?)\s+(\d{1,2}):(\d{2})\s+(\d{1,3})\s*(.*)$/u;
+// «ср,пт 19:00 12 Место»; «пт/2 19:00 12 Место» — раз в 2 недели;
+// «+» в конце дней — начать со следующей недели: «пт+» (каждую неделю) или «пт/2+» (раз в 2 недели)
+const SCHEDULE_RE = /^([\p{L}\d]+(?:\s*,\s*[\p{L}\d]+)*(?:\/\d)?\+?)\s+(\d{1,2}):(\d{2})\s+(\d{1,3})\s*(.*)$/u;
 // «48 24»
 const TIMING_RE = /^(\d{1,3})\s+(\d{1,3})$/;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -52,8 +53,8 @@ export async function runAction(
 
   const m = args.match(SCHEDULE_RE);
   if (!m) return t(lang, "schedule_usage");
-  // «пт/2+» → дни «пт», интервал 2 недели, начать со следующей недели
-  const rep = m[1].match(/^(.*?)(?:\/(\d)(\+)?)?$/)!;
+  // «пт/2+» → дни «пт», интервал 2 недели, начать со следующей недели; «пт+» → каждую неделю, со следующей
+  const rep = m[1].match(/^(.*?)(?:\/(\d))?(\+)?$/)!;
   const interval = rep[2] ? Number(rep[2]) : 1;
   const startNext = !!rep[3];
   if (interval < 1 || interval > 4) return t(lang, "schedule_usage");
@@ -66,16 +67,22 @@ export async function runAction(
   const { place, mapUrl } = splitPlaceAndMap(m[5]); // после места можно добавить ссылку на карту
   const time = `${pad(hour)}:${pad(minute)}`;
 
-  // «Неделя отсчёта»: понедельник той недели, где выпадает ближайшая тренировка (в часовом поясе команды).
-  // Для «+» сдвигаем на неделю вперёд. Одна точка отсчёта на все выбранные дни, чтобы они не «разъехались».
-  const [a] = await sql`
-    select to_char(date_trunc('week', min(x.d)::timestamp)::date + ${startNext ? 7 : 0}::int, 'YYYY-MM-DD') as anchor
-    from teams tm
-    cross join generate_series(0, 13) as g(n)
-    cross join lateral (select ((now() at time zone tm.timezone)::date + g.n) as d) x
-    where tm.id = ${team.id}
-      and extract(isodow from x.d) in ${sql(parsed.days)}
-      and ((x.d + ${time}::time) at time zone tm.timezone) > now()`;
+  // «Неделя отсчёта» (понедельник, в часовом поясе команды). Одна точка отсчёта на все выбранные дни,
+  // чтобы они не «разъехались».
+  //  • обычно — неделя, где выпадает ближайшая тренировка;
+  //  • «+» («со следующей недели») — понедельник СЛЕДУЮЩЕЙ календарной недели: всё, что выпадает на текущую неделю, пропускаем.
+  const [a] = startNext
+    ? await sql`
+        select to_char(date_trunc('week', (now() at time zone tm.timezone))::date + 7, 'YYYY-MM-DD') as anchor
+        from teams tm where tm.id = ${team.id}`
+    : await sql`
+        select to_char(date_trunc('week', min(x.d)::timestamp)::date, 'YYYY-MM-DD') as anchor
+        from teams tm
+        cross join generate_series(0, 13) as g(n)
+        cross join lateral (select ((now() at time zone tm.timezone)::date + g.n) as d) x
+        where tm.id = ${team.id}
+          and extract(isodow from x.d) in ${sql(parsed.days)}
+          and ((x.d + ${time}::time) at time zone tm.timezone) > now()`;
   const anchor: string = a.anchor;
 
   for (const day of parsed.days) {
@@ -89,7 +96,8 @@ export async function runAction(
   }
 
   // Если день уже был в расписании и частота изменилась: убираем будущие тренировки,
-  // которые в новое расписание не попадают (только те, по которым опрос ещё не опубликован)
+  // которые в новое расписание не попадают (только те, по которым опрос ещё не опубликован;
+  // уже разосланные опросы не трогаем)
   await sql`
     delete from trainings tr
     using schedules s, teams tm

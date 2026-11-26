@@ -65,7 +65,7 @@ async function checkTraining(
 }
 
 function seatName(s: Seat, lang: Lang) {
-  return s.guestId ? `${s.name || t(lang, "guest_unnamed")} (${s.hostName})` : s.name;
+  return s.guestId ? t(lang, "poll_guest", { name: s.name || t(lang, "guest_unnamed"), host: s.hostName }) : s.name;
 }
 
 // Тем, кто получил место из-за сдвига очереди (участникам и хозяевам гостей)

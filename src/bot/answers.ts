@@ -6,7 +6,7 @@ import { t, type Lang } from "./i18n";
 import { render, isReserve } from "./trainings";
 import { formatWhen } from "./format";
 import { parseGuestNames } from "@/lib/seats";
-import { addGuests, applyAnswer, type AnswerStatus } from "@/lib/rsvp";
+import { addGuests, applyAnswer, removeGuest, type AnswerStatus } from "@/lib/rsvp";
 
 // Сообщение о результате «Иду с кем-то»
 async function finishGuests(
@@ -26,6 +26,26 @@ async function finishGuests(
     in: res.guestsIn ?? 0,
     queued: res.guestsQueued ?? 0,
   });
+}
+
+// Диалог «Иду с кем-то»: сколько гостей добавить + список уже добавленных гостей с кнопками «убрать»
+async function guestsMenu(user: { id: string; lang: Lang }, trainingId: string, when: string) {
+  const mine = await sql`
+    select id, name from rsvp_guests
+    where training_id = ${trainingId} and host_id = ${user.id}
+    order by created_at, id`;
+
+  const kb = new InlineKeyboard();
+  for (let n = 1; n <= 5; n++) kb.text(String(n), `gn:${trainingId}:${n}`);
+  kb.row();
+  for (const g of mine) {
+    kb.text(t(user.lang, "btn_remove_guest", { name: g.name || t(user.lang, "guest_unnamed") }), `rg:${trainingId}:${g.id}`).row();
+  }
+  kb.text(t(user.lang, "btn_cancel"), "gx");
+
+  let text = t(user.lang, "guests_ask", { when });
+  if (mine.length > 0) text += "\n\n" + t(user.lang, "guests_yours");
+  return { text, kb };
 }
 
 // Кнопки под опросом: «Иду» / «Не иду» / «Отвечу позже» / «Иду с кем-то»
@@ -88,19 +108,44 @@ export function registerAnswers(bot: Bot) {
       return ctx.answerCallbackQuery({ text: t(user.lang, "cb_not_member"), show_alert: true });
     }
 
-    const kb = new InlineKeyboard();
-    for (let n = 1; n <= 5; n++) kb.text(String(n), `gn:${trainingId}:${n}`);
-    kb.row().text(t(user.lang, "btn_cancel"), "gx");
+    const { text, kb } = await guestsMenu(user, trainingId, formatWhen(tr.starts_at, tr.timezone, user.lang));
     try {
-      await ctx.api.sendMessage(
-        ctx.from.id,
-        t(user.lang, "guests_ask", { when: formatWhen(tr.starts_at, tr.timezone, user.lang) }),
-        { reply_markup: kb }
-      );
+      await ctx.api.sendMessage(ctx.from.id, text, { reply_markup: kb });
     } catch {
       return ctx.answerCallbackQuery({ text: t(user.lang, "cb_guests_nodm"), show_alert: true });
     }
     return ctx.answerCallbackQuery({ text: t(user.lang, "cb_guests_dm") });
+  });
+
+  // Убрать одного своего гостя (кнопка в личном диалоге «Иду с кем-то»)
+  bot.callbackQuery(/^rg:(\d+):(\d+)$/, async (ctx) => {
+    const match = ctx.match as RegExpMatchArray;
+    const trainingId = match[1];
+    const guestId = match[2];
+    const user = await ensureUser(ctx);
+
+    const [g] = await sql`
+      select 1 as ok from rsvp_guests where id = ${guestId} and training_id = ${trainingId} and host_id = ${user.id}`;
+    if (!g) return ctx.answerCallbackQuery({ text: t(user.lang, "guest_remove_none") });
+
+    const res = await removeGuest(ctx.api, user.id, trainingId, guestId);
+    if (res.result === "cancelled") return ctx.answerCallbackQuery({ text: t(user.lang, "cb_cancelled") });
+    if (res.result === "past") return ctx.answerCallbackQuery({ text: t(user.lang, "cb_past") });
+    if (res.result === "notmember") return ctx.answerCallbackQuery({ text: t(user.lang, "cb_not_member"), show_alert: true });
+    if (res.result !== "ok") return ctx.answerCallbackQuery({ text: t(user.lang, "cb_not_found") });
+
+    // Обновляем меню в личном чате: убранный гость исчезает из списка
+    const [tr] = await sql`
+      select tr.starts_at, tm.timezone from trainings tr join teams tm on tm.id = tr.team_id where tr.id = ${trainingId}`;
+    if (tr) {
+      const { text, kb } = await guestsMenu(user, trainingId, formatWhen(tr.starts_at, tr.timezone, user.lang));
+      try {
+        await ctx.editMessageText(text, { reply_markup: kb });
+      } catch (e) {
+        console.error("editMessageText:", e);
+      }
+    }
+    return ctx.answerCallbackQuery({ text: t(user.lang, "guest_removed") });
   });
 
   // Выбрано число гостей → спрашиваем имена
