@@ -67,6 +67,10 @@ export default async function StatsTab(props: {
     return s === undefined ? auto.has(`${tid}:${uid}`) : s;
   };
 
+  const fmt = (d: Date, o: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(LOCALES[lang], { ...o, timeZone: timezone }).format(d);
+  const dayMonth = (d: Date) => fmt(d, { day: "2-digit", month: "2-digit" });
+
   // Участники: те, кто играет, все запасные, и любые другие, кто был на тренировках в этом месяце
   const rows = members
     .map((m) => {
@@ -76,9 +80,6 @@ export default async function StatsTab(props: {
     .filter((m) => m.plays || m.reserve || m.att > 0)
     .sort((a, b) => b.att - a.att || a.first_name.localeCompare(b.first_name));
 
-  const fmt = (d: Date, o: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(LOCALES[lang], { ...o, timeZone: timezone }).format(d);
-  const dayMonth = (d: Date) => fmt(d, { day: "2-digit", month: "2-digit" });
   const [my, mm] = month.split("-").map(Number);
   const monthTitle = new Intl.DateTimeFormat(LOCALES[lang], { month: "long", year: "numeric", timeZone: "UTC" }).format(
     new Date(Date.UTC(my, mm - 1, 1))
