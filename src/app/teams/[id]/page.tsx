@@ -11,7 +11,7 @@ import { loadSeatsMany, splitSeats, type Seat } from "@/lib/seats";
 import { loadWho } from "@/lib/who";
 import TeamCalendar, { type CalItem, type CalKind } from "@/components/TeamCalendar";
 import { createEventAction, deleteEventAction } from "./event-actions";
-import StatsTab, { STATS_COUNTS } from "./StatsTab";
+import StatsTab, { monthOf } from "./StatsTab";
 import {
   addGuestsAction,
   addScheduleAction,
@@ -91,10 +91,10 @@ function dateParts(date: Date, tz: string, lang: Lang) {
 
 export default async function TeamPage(props: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ n?: string; tab?: string; edit?: string; count?: string }>;
+  searchParams: Promise<{ n?: string; tab?: string; edit?: string; month?: string }>;
 }) {
   const { id } = await props.params;
-  const { n, tab: tabParam, edit, count: countParam } = await props.searchParams;
+  const { n, tab: tabParam, edit, month: monthParam } = await props.searchParams;
   const user = await getCurrentUser();
   if (!user) redirect("/");
   if (!/^\d+$/.test(id)) notFound();
@@ -123,7 +123,8 @@ export default async function TeamPage(props: {
   const wanted = tabParam ?? (n ? TAB_BY_NOTICE[n] : undefined);
   let tab: Tab = (TABS as readonly string[]).includes(wanted ?? "") ? (wanted as Tab) : "trainings";
   if ((tab === "members" || tab === "stats") && !isAdmin) tab = "trainings"; // игрокам вкладки «Участники» и «Статистика» недоступны
-  const statsCount = STATS_COUNTS.includes(Number(countParam)) ? Number(countParam) : STATS_COUNTS[0];
+  // Месяц статистики "YYYY-MM"; по умолчанию текущий (в часовом поясе команды)
+  const statsMonth = monthParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam) ? monthParam : monthOf(new Date(), team.timezone);
 
   const base = `/teams/${id}`;
   const menuItems: MenuItem[] = [
@@ -972,7 +973,7 @@ export default async function TeamPage(props: {
         )}
 
         {isAdmin && tab === "stats" && (
-          <StatsTab teamId={String(team.id)} timezone={team.timezone} lang={lang} count={statsCount} base={base} />
+          <StatsTab teamId={String(team.id)} timezone={team.timezone} lang={lang} month={statsMonth} base={base} />
         )}
 
         <p className="faint small" style={{ marginTop: 28 }}>

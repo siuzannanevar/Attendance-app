@@ -4,20 +4,34 @@ import { LOCALES, type Lang } from "@/bot/i18n";
 import { autoAttendance } from "@/lib/attendance";
 import { saveAttendanceAction } from "./actions";
 
-export const STATS_COUNTS = [12, 26, 52, 500];
-
-// Вкладка «Статистика» (только организатор): таблица участники × прошедшие тренировки.
+// Вкладка «Статистика» (только организатор): таблица участники × тренировки выбранного месяца.
 // «Был» считается АВТОМАТИЧЕСКИ из ответов «Иду» (подтверждённое место; очередь не считается).
 // Организатор может вручную исправить клетку — такие исправления хранятся отдельно и помечены точкой.
 // Запасные игроки тоже в списке.
+
+// Месяц в формате "YYYY-MM" в часовом поясе команды
+export function monthOf(d: Date, timezone: string): string {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric", month: "2-digit" }).formatToParts(d);
+  const y = parts.find((p) => p.type === "year")!.value;
+  const m = parts.find((p) => p.type === "month")!.value;
+  return `${y}-${m}`;
+}
+
+function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
 export default async function StatsTab(props: {
   teamId: string;
   timezone: string;
   lang: Lang;
-  count: number;
+  month: string; // "YYYY-MM"
   base: string;
 }) {
-  const { teamId, timezone, lang, count, base } = props;
+  const { teamId, timezone, lang, month, base } = props;
+  const currentMonth = monthOf(new Date(), timezone);
 
   let trainings: { id: string; starts_at: Date; needed_players: number | null }[];
   let members: { id: string; first_name: string; plays: boolean; reserve: boolean }[];
@@ -28,8 +42,8 @@ export default async function StatsTab(props: {
     trainings = (await sql`
       select id, starts_at, needed_players from trainings
       where team_id = ${teamId} and starts_at <= now() and cancelled_at is null
-      order by starts_at desc
-      limit ${count}`) as unknown as typeof trainings;
+        and to_char(starts_at at time zone ${timezone}, 'YYYY-MM') = ${month}
+      order by starts_at asc`) as unknown as typeof trainings;
     members = (await sql`
       select u.id, u.first_name, m.plays, (m.reserve_order is not null) as reserve
       from memberships m join users u on u.id = m.user_id
@@ -53,7 +67,7 @@ export default async function StatsTab(props: {
     return s === undefined ? auto.has(`${tid}:${uid}`) : s;
   };
 
-  // Участники: те, кто играет, все запасные, и любые другие, кто был на тренировках за период
+  // Участники: те, кто играет, все запасные, и любые другие, кто был на тренировках в этом месяце
   const rows = members
     .map((m) => ({ ...m, att: trainings.filter((tr) => was(String(tr.id), String(m.id))).length }))
     .filter((m) => m.plays || m.reserve || m.att > 0)
@@ -61,13 +75,28 @@ export default async function StatsTab(props: {
 
   const fmt = (d: Date, o: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(LOCALES[lang], { ...o, timeZone: timezone }).format(d);
-
-  const nextCount = STATS_COUNTS.find((c) => c > count);
+  const [my, mm] = month.split("-").map(Number);
+  const monthTitle = new Intl.DateTimeFormat(LOCALES[lang], { month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(Date.UTC(my, mm - 1, 1))
+  );
+  const prev = shiftMonth(month, -1);
+  const next = shiftMonth(month, 1);
+  const hasNext = month < currentMonth;
 
   return (
     <section className="section">
       <div className="section-head">
         <h2 className="section-title">{wt(lang, "stats_title")}</h2>
+      </div>
+
+      <div className="cal-nav" style={{ marginBottom: 12 }}>
+        <a className="cal-arrow" href={`${base}?tab=stats&month=${prev}`} aria-label="←">‹</a>
+        <span className="cal-month" style={{ textTransform: "capitalize" }}>{monthTitle}</span>
+        {hasNext ? (
+          <a className="cal-arrow" href={`${base}?tab=stats&month=${next}`} aria-label="→">›</a>
+        ) : (
+          <span className="cal-arrow" aria-hidden="true" style={{ visibility: "hidden" }}>›</span>
+        )}
       </div>
 
       {trainings.length === 0 ? (
@@ -78,6 +107,7 @@ export default async function StatsTab(props: {
 
           <form action={saveAttendanceAction}>
             <input type="hidden" name="team" value={teamId} />
+            <input type="hidden" name="month" value={month} />
             {trainings.map((tr) => (
               <input key={tr.id} type="hidden" name="tr" value={String(tr.id)} />
             ))}
@@ -140,13 +170,7 @@ export default async function StatsTab(props: {
               <button type="submit" className="btn btn-primary">
                 {wt(lang, "stats_save")}
               </button>
-              {nextCount && (
-                <a className="link small" href={`${base}?tab=stats&count=${nextCount}`}>
-                  {wt(lang, "stats_more")}
-                </a>
-              )}
             </div>
-            <p className="faint small">{wt(lang, "stats_shown", { n: trainings.length })}</p>
           </form>
         </>
       )}

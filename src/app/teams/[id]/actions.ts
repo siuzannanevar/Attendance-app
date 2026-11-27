@@ -274,7 +274,9 @@ export async function saveAttendanceAction(formData: FormData): Promise<void> {
     console.error("saveAttendance:", e); // например, не выполнена миграция 015
     done(teamId, "err");
   }
-  done(teamId, "stats_saved");
+  const month = String(formData.get("month") ?? "");
+  revalidatePath(`/teams/${teamId}`);
+  redirect(`/teams/${teamId}?n=stats_saved${/^\d{4}-\d{2}$/.test(month) ? `&month=${month}` : ""}`);
 }
 
 // ---------- «Иду с кем-то»: добавить гостей / убрать гостя
