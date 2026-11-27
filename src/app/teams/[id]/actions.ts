@@ -9,7 +9,7 @@ import { publishTraining } from "@/bot/trainings";
 import { runAction } from "@/bot/schedule";
 import { isLang, t, type Lang } from "@/bot/i18n";
 import { addGuests, applyAnswer, cancelTraining, removeGuest } from "@/lib/rsvp";
-import { autoAttendance } from "@/lib/attendance";
+import { autoAttendanceByDay, todayIn } from "@/lib/attendance";
 import { parseGuestNames } from "@/lib/seats";
 import { runTick } from "@/lib/tick";
 import { normalizeMapUrl } from "@/lib/map-url";
@@ -225,37 +225,36 @@ export async function togglePlaysAction(formData: FormData): Promise<void> {
   done(teamId, plays === null ? "err" : plays ? "plays_on" : "plays_off");
 }
 
-// ---------- Статистика: ручные исправления «был» (только организатор, только прошедшие тренировки)
+// ---------- Статистика: ручные исправления «был» по датам (только организатор, только прошедшие даты)
 // Посещаемость считается автоматически из ответов «Иду». Здесь сохраняются только клетки,
 // которые организатор поменял относительно автоматики; совпадающие с автоматикой исправления снимаются.
 export async function saveAttendanceAction(formData: FormData): Promise<void> {
   const teamId = String(formData.get("team") ?? "");
-  const { user } = await requireMember(teamId, true);
+  const { user, team } = await requireMember(teamId, true);
 
-  const trIds = [...new Set(formData.getAll("tr").map(String).filter((x) => /^\d+$/.test(x)))];
+  const today = todayIn(team.timezone);
+  let days = [
+    ...new Set(formData.getAll("d").map(String).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x) && x <= today)),
+  ];
   const userIds = [...new Set(formData.getAll("u").map(String).filter((x) => /^\d+$/.test(x)))];
-  if (trIds.length === 0 || userIds.length === 0 || trIds.length > 200 || userIds.length > 500) done(teamId, "err");
+  if (days.length === 0 || userIds.length === 0 || days.length > 40 || userIds.length > 500) done(teamId, "err");
 
-  // Тренировки должны быть из этой команды и уже начаться; игроки — из этой команды
-  const trRows = await sql`
-    select id, needed_players from trainings
-    where team_id = ${teamId} and id in ${sql(trIds)} and starts_at <= now()`;
   const okUsers = new Set(
     (await sql`
       select user_id from memberships
       where team_id = ${teamId} and user_id in ${sql(userIds)}`).map((r) => String(r.user_id))
   );
-  if (trRows.length === 0) done(teamId, "err");
-  const auto = await autoAttendance(trRows as unknown as { id: string; needed_players: number | null }[]);
+  const { auto, trainingDays } = await autoAttendanceByDay(teamId, team.timezone, days);
+  days = days.filter((d) => trainingDays.has(d)); // отметки только на дни реальных тренировок
+  if (days.length === 0) done(teamId, "err");
 
-  const rows: { training_id: string; user_id: string; attended: boolean; marked_by: string }[] = [];
-  for (const tr of trRows) {
-    const tid = String(tr.id);
+  const rows: { team_id: string; day: string; user_id: string; attended: boolean; marked_by: string }[] = [];
+  for (const day of days) {
     for (const uid of userIds) {
       if (!okUsers.has(uid)) continue;
-      const want = formData.has(`a:${tid}:${uid}`);
-      if (want !== auto.has(`${tid}:${uid}`)) {
-        rows.push({ training_id: tid, user_id: uid, attended: want, marked_by: String(user.id) });
+      const want = formData.has(`a:${day}:${uid}`);
+      if (want !== auto.has(`${day}:${uid}`)) {
+        rows.push({ team_id: teamId, day, user_id: uid, attended: want, marked_by: String(user.id) });
       }
     }
   }
@@ -265,13 +264,13 @@ export async function saveAttendanceAction(formData: FormData): Promise<void> {
       // сначала снимаем прежние исправления в показанной таблице, потом записываем актуальные
       await tx`
         delete from attendance
-        where training_id in ${sql(trRows.map((r) => String(r.id)))} and user_id in ${sql(userIds)}`;
+        where team_id = ${teamId} and to_char(day, 'YYYY-MM-DD') in ${sql(days)} and user_id in ${sql(userIds)}`;
       for (let i = 0; i < rows.length; i += 500) {
-        await tx`insert into attendance ${tx(rows.slice(i, i + 500), "training_id", "user_id", "attended", "marked_by")}`;
+        await tx`insert into attendance ${tx(rows.slice(i, i + 500), "team_id", "day", "user_id", "attended", "marked_by")}`;
       }
     });
   } catch (e) {
-    console.error("saveAttendance:", e); // например, не выполнена миграция 015
+    console.error("saveAttendance:", e); // например, не выполнена миграция 016
     done(teamId, "err");
   }
   const month = String(formData.get("month") ?? "");

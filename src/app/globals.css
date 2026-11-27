@@ -645,3 +645,5 @@ a.btn-text { text-decoration: none; }
 /* Стрелки месяца в статистике — ссылки, поэтому центрируем значок сами */
 a.cal-arrow, span.cal-arrow { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; flex: none; }
 .stats-table .st-dates { text-align: left; white-space: normal; min-width: 130px; max-width: 240px; font-size: 13px; color: var(--muted); }
+.st-legend-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 12px 0 0; }
+.st-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
