@@ -16,7 +16,18 @@ export default async function Dashboard() {
     select tm.id, tm.name, m.role
     from teams tm join memberships m on m.team_id = tm.id
     where m.user_id = ${user.id}
+      -- запасные игроки пользуются только ботом, сайт им не показываем
+      and not (m.role = 'player' and m.reserve_order is not null and not m.plays)
     order by tm.name`;
+
+  // Нет доступных команд, но человек в запасных → объясняем, что отвечать нужно через бота
+  const [reserveRow] =
+    teams.length === 0
+      ? await sql`
+          select 1 as ok from memberships
+          where user_id = ${user.id} and role = 'player' and reserve_order is not null and not plays
+          limit 1`
+      : [];
 
   return (
     <>
@@ -24,7 +35,7 @@ export default async function Dashboard() {
       <main className="container">
         <h1 className="page-title">{wt(lang, "my_teams")}</h1>
         {teams.length === 0 ? (
-          <div className="card empty">{wt(lang, "no_teams")}</div>
+          <div className="card empty">{wt(lang, reserveRow ? "reserve_web_hint" : "no_teams")}</div>
         ) : (
           <div className="group">
             {teams.map((tm) => (

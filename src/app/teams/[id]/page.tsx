@@ -104,7 +104,8 @@ export default async function TeamPage(props: {
   const [team] = await sql`
     select tm.id, tm.name, tm.timezone, tm.created_by, tm.poll_hours_before, tm.remind_hours_before, m.role
     from teams tm join memberships m on m.team_id = tm.id
-    where tm.id = ${id} and m.user_id = ${user.id}`;
+    where tm.id = ${id} and m.user_id = ${user.id}
+      and not (m.role = 'player' and m.reserve_order is not null and not m.plays)`;
   if (!team) notFound();
   const isAdmin = team.role === "admin";
   const isOwner = String(team.created_by) === String(user.id);
