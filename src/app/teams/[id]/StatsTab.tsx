@@ -69,12 +69,16 @@ export default async function StatsTab(props: {
 
   // Участники: те, кто играет, все запасные, и любые другие, кто был на тренировках в этом месяце
   const rows = members
-    .map((m) => ({ ...m, att: trainings.filter((tr) => was(String(tr.id), String(m.id))).length }))
+    .map((m) => {
+      const attended = trainings.filter((tr) => was(String(tr.id), String(m.id)));
+      return { ...m, att: attended.length, dates: attended.map((tr) => dayMonth(tr.starts_at)).join(", ") };
+    })
     .filter((m) => m.plays || m.reserve || m.att > 0)
     .sort((a, b) => b.att - a.att || a.first_name.localeCompare(b.first_name));
 
   const fmt = (d: Date, o: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(LOCALES[lang], { ...o, timeZone: timezone }).format(d);
+  const dayMonth = (d: Date) => fmt(d, { day: "2-digit", month: "2-digit" });
   const [my, mm] = month.split("-").map(Number);
   const monthTitle = new Intl.DateTimeFormat(LOCALES[lang], { month: "long", year: "numeric", timeZone: "UTC" }).format(
     new Date(Date.UTC(my, mm - 1, 1))
@@ -121,10 +125,11 @@ export default async function StatsTab(props: {
                   <tr>
                     <th className="st-name">{wt(lang, "stats_col_player")}</th>
                     <th>{wt(lang, "stats_col_att")}</th>
+                    <th className="st-dates">{wt(lang, "stats_col_dates")}</th>
                     {trainings.map((tr) => (
                       <th key={tr.id} className="st-date">
                         <span className="st-wd">{fmt(tr.starts_at, { weekday: "short" })}</span>
-                        <span>{fmt(tr.starts_at, { day: "2-digit", month: "2-digit" })}</span>
+                        <span>{dayMonth(tr.starts_at)}</span>
                       </th>
                     ))}
                   </tr>
@@ -137,6 +142,7 @@ export default async function StatsTab(props: {
                         {m.reserve && <span className="st-reserve"> · {wt(lang, "stats_reserve")}</span>}
                       </td>
                       <td className="st-num">{m.att}</td>
+                      <td className="st-dates">{m.dates || "—"}</td>
                       {trainings.map((tr) => (
                         <td key={tr.id} className={saved.has(`${tr.id}:${m.id}`) ? "st-cell st-manual" : "st-cell"}>
                           <label className="st-cb st-att" title={wt(lang, "stats_legend_att")}>
@@ -156,6 +162,7 @@ export default async function StatsTab(props: {
                   <tr>
                     <td className="st-name">{wt(lang, "stats_total")}</td>
                     <td className="st-num">{rows.reduce((a, m) => a + m.att, 0)}</td>
+                    <td />
                     {trainings.map((tr) => (
                       <td key={tr.id} className="st-num">
                         {rows.filter((m) => was(String(tr.id), String(m.id))).length}

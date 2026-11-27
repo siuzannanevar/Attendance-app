@@ -642,3 +642,6 @@ a.btn-text { text-decoration: none; }
 .st-reserve { color: var(--muted); font-weight: 500; font-size: 12px; }
 .st-manual { position: relative; }
 .st-manual::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
+/* Стрелки месяца в статистике — ссылки, поэтому центрируем значок сами */
+a.cal-arrow, span.cal-arrow { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; flex: none; }
+.stats-table .st-dates { text-align: left; white-space: normal; min-width: 130px; max-width: 240px; font-size: 13px; color: var(--muted); }
