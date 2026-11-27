@@ -187,15 +187,17 @@ export async function applyAnswer(
     if (outcome.placement === "waitlist") outcome.position = idx - cap + 1;
   }
 
-  const wasGoing = before.some((s) => s.key === `h:${me}`);
+  // Был ли человек на подтверждённом месте (а не просто в очереди): только об этом пишем организаторам
+  const beforeIdx = before.findIndex((s) => s.key === `h:${me}`);
+  const wasConfirmed = beforeIdx >= 0 && (!cap || beforeIdx < cap);
   const teamLang = tr.language as Lang;
 
   try {
     const promoted = await notifyPromoted(api, tr, before, after, cap, me);
     await notifyFull(api, tr, before, after, cap);
 
-    // Организаторам: кто-то перестал идти
-    if (wasGoing && status !== "going") {
+    // Организаторам: кто-то с подтверждённым местом перестал идти (выход из очереди — не повод писать)
+    if (wasConfirmed && status !== "going") {
       const [actor] = await sql`select first_name from users where id = ${userId}`;
       const admins = await sql`
         select u.telegram_id, u.language

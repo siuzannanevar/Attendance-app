@@ -117,8 +117,13 @@ export function registerTeams(bot: Bot) {
   bot.command("newteam", async (ctx) => {
     const user = await ensureUser(ctx);
     if (ctx.chat.type !== "private") return ctx.reply(t(user.lang, "newteam_private"));
-    const name = String(ctx.match).trim();
+    const name = String(ctx.match).replace(/\s+/g, " ").trim();
     if (!name) return ctx.reply(t(user.lang, "newteam_usage"));
+
+    // Название должно быть уникальным (без учёта регистра и лишних пробелов)
+    const [taken] = await sql`
+      select 1 as ok from teams where lower(btrim(name)) = lower(${name}) limit 1`;
+    if (taken) return ctx.reply(t(user.lang, "newteam_name_taken", { name }));
 
     const team = await sql.begin(async (tx) => {
       const [row] = await tx`

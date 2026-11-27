@@ -45,6 +45,7 @@ const ru = {
 
   newteam_private: "Команду лучше создавать в личном чате со мной.",
   newteam_usage: "Напишите название: /newteam Волейбол колледж",
+  newteam_name_taken: "Название «{name}» уже занято. Выберите другое: /newteam Новое название",
   team_created:
     "Команда «{name}» создана, вы организатор.\nСсылка-приглашение для игроков: {link}\nИли код: {code}\n\n" +
     "Отправьте ссылку в группу команды: игроки нажмут на неё и сразу вступят. Код тоже работает: /join {code} в личном чате со мной.",
@@ -258,6 +259,7 @@ const en: typeof ru = {
 
   newteam_private: "Please create a team in a private chat with me.",
   newteam_usage: "Add a name: /newteam College volleyball",
+  newteam_name_taken: "The name “{name}” is already taken. Please choose another: /newteam New name",
   team_created:
     "Team “{name}” created, you are the organizer.\nInvite link for players: {link}\nOr code: {code}\n\n" +
     "Post the link in the team's group: players tap it and join right away. The code works too: /join {code} in a private chat with me.",
@@ -471,6 +473,7 @@ const et: typeof ru = {
 
   newteam_private: "Palun loo meeskond minuga privaatvestluses.",
   newteam_usage: "Lisa nimi: /newteam Kolledži võrkpall",
+  newteam_name_taken: "Nimi „{name}“ on juba kasutusel. Vali mõni teine: /newteam Uus nimi",
   team_created:
     "Meeskond „{name}” on loodud, sina oled korraldaja.\nMängijate kutselink: {link}\nVõi kood: {code}\n\n" +
     "Postita link meeskonna gruppi: mängijad puudutavad seda ja liituvad kohe. Kood töötab samuti: /join {code} privaatvestluses minuga.",
