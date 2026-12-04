@@ -14,6 +14,10 @@ export type CalItem = {
   title: string;
   place: string | null;
   mapUrl?: string | null; // ссылка на карту (Google Maps и т.п.)
+  registrationUrl?: string | null; // ссылка на регистрацию (для турниров)
+  regUntil?: string | null; // уже отформатированный срок окончания регистрации
+  remindHours?: number | null; // напоминание в группу включено: за сколько часов
+  canRemind?: boolean; // срок регистрации ещё не прошёл, напоминание можно включить
   description: string | null;
   going?: number;
   cap?: number;
@@ -37,6 +41,12 @@ export type CalLabels = {
   planned: string;
   places: string;
   map: string;
+  register: string;
+  regUntil: string; // содержит {when}
+  remindOn: string; // содержит {h}
+  remindOff: string;
+  btnRemindOn: string;
+  btnRemindOff: string;
   del: string;
   confirmDel: string;
   kinds: Record<CalKind, string>;
@@ -49,13 +59,14 @@ type Props = {
   teamId: string;
   canEdit: boolean;
   deleteAction: (formData: FormData) => Promise<void>;
+  remindAction?: (formData: FormData) => Promise<void>;
   labels: CalLabels;
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export default function TeamCalendar({ items, locale, todayKey, teamId, canEdit, deleteAction, labels }: Props) {
+export default function TeamCalendar({ items, locale, todayKey, teamId, canEdit, deleteAction, remindAction, labels }: Props) {
   const [ty, tm] = todayKey.split("-").map(Number);
   const [cursor, setCursor] = useState({ y: ty, m: tm - 1 });
   const [selected, setSelected] = useState<string | null>(null);
@@ -175,6 +186,29 @@ export default function TeamCalendar({ items, locale, todayKey, teamId, canEdit,
                       <a className="map-link" href={it.mapUrl} target="_blank" rel="noopener noreferrer">
                         📍 {labels.map}
                       </a>
+                    )}
+                    {it.registrationUrl && (
+                      <a className="reg-link" href={it.registrationUrl} target="_blank" rel="noopener noreferrer">
+                        📝 {labels.register}
+                      </a>
+                    )}
+                    {it.type === "event" && it.regUntil && (
+                      <div className="cal-item-place">{labels.regUntil.replace("{when}", it.regUntil)}</div>
+                    )}
+                    {it.type === "event" && canEdit && it.eventId && it.regUntil && remindAction && (
+                      <form action={remindAction} className="cal-item-foot">
+                        <input type="hidden" name="team" value={teamId} />
+                        <input type="hidden" name="event" value={it.eventId} />
+                        <input type="hidden" name="on" value={it.remindHours ? "0" : "1"} />
+                        <div className="cal-item-place">
+                          {it.remindHours ? labels.remindOn.replace("{h}", String(it.remindHours)) : labels.remindOff}
+                        </div>
+                        {(it.remindHours || it.canRemind) && (
+                          <button type="submit" className="btn-text">
+                            {it.remindHours ? labels.btnRemindOff : labels.btnRemindOn}
+                          </button>
+                        )}
+                      </form>
                     )}
                     {it.description && <p className="cal-item-desc">{it.description}</p>}
                     {it.planned && (

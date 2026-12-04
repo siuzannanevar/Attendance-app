@@ -10,7 +10,7 @@ import { LOCALES, type Lang } from "@/bot/i18n";
 import { loadSeatsMany, splitSeats, type Seat } from "@/lib/seats";
 import { loadWho } from "@/lib/who";
 import TeamCalendar, { type CalItem, type CalKind } from "@/components/TeamCalendar";
-import { createEventAction, deleteEventAction } from "./event-actions";
+import { createEventAction, deleteEventAction, toggleEventReminderAction } from "./event-actions";
 import StatsTab, { monthOf } from "./StatsTab";
 import {
   addGuestsAction,
@@ -53,6 +53,11 @@ const NOTICES: Record<string, { key: WebKey; ok: boolean }> = {
   slot_saved: { key: "n_slot_saved", ok: true },
   slot_exists: { key: "n_slot_exists", ok: false },
   event_badmap: { key: "n_badmap", ok: false },
+  event_badreg: { key: "n_badreg", ok: false },
+  remind_on: { key: "n_remind_on", ok: true },
+  remind_off: { key: "n_remind_off", ok: true },
+  event_need_deadline: { key: "n_event_need_deadline", ok: false },
+  event_deadline_past: { key: "n_event_deadline_past", ok: false },
   was_cancelled: { key: "n_was_cancelled", ok: false },
   timing_ok: { key: "n_timing_ok", ok: true },
   timing_bad: { key: "n_timing_bad", ok: false },
@@ -116,7 +121,8 @@ export default async function TeamPage(props: {
     slot_saved: "schedule", slot_exists: "schedule", slot_badmap: "schedule",
     member_removed: "members", org_added: "members", org_removed: "members",
     plays_on: "members", plays_off: "members", owner_only: "members", self: "members",
-    event_created: "calendar", event_deleted: "calendar", event_badmap: "calendar",
+    event_created: "calendar", event_deleted: "calendar", event_badmap: "calendar", event_badreg: "calendar",
+    remind_on: "calendar", remind_off: "calendar", event_need_deadline: "calendar", event_deadline_past: "calendar",
     stats_saved: "stats",
   };
   const editId = isAdmin && edit && /^\d+$/.test(edit) ? edit : null; // какой день расписания сейчас правится
@@ -189,14 +195,34 @@ export default async function TeamPage(props: {
   const calSeats = await loadSeatsMany(calActive.map((x) => String(x.id)));
 
   // Если таблица событий ещё не создана (не выполнена миграция 012), календарь покажет только тренировки
-  let calEvents: { id: string; kind: string; title: string; starts_at: Date; place: string | null; map_url: string | null; description: string | null }[] = [];
+  let calEvents: { id: string; kind: string; title: string; starts_at: Date; place: string | null; map_url: string | null; registration_url?: string | null; registration_deadline?: Date | null; remind_hours_before?: number | null; description: string | null }[] = [];
   try {
-    calEvents = await sql`
-      select id, kind, title, starts_at, place, map_url, description
-      from events
-      where team_id = ${team.id}
-        and starts_at > now() - interval '180 days' and starts_at < now() + interval '400 days'
-      order by starts_at`;
+    try {
+      try {
+        calEvents = await sql`
+          select id, kind, title, starts_at, place, map_url, registration_url, registration_deadline, remind_hours_before, description
+          from events
+          where team_id = ${team.id}
+            and starts_at > now() - interval '180 days' and starts_at < now() + interval '400 days'
+          order by starts_at`;
+      } catch {
+        // миграция 018 ещё не выполнена
+        calEvents = await sql`
+          select id, kind, title, starts_at, place, map_url, registration_url, description
+          from events
+          where team_id = ${team.id}
+            and starts_at > now() - interval '180 days' and starts_at < now() + interval '400 days'
+          order by starts_at`;
+      }
+    } catch {
+      // миграция 017 ещё не выполнена: показываем события без ссылки на регистрацию
+      calEvents = await sql`
+        select id, kind, title, starts_at, place, map_url, description
+        from events
+        where team_id = ${team.id}
+          and starts_at > now() - interval '180 days' and starts_at < now() + interval '400 days'
+        order by starts_at`;
+    }
   } catch {
     calEvents = [];
   }
@@ -234,6 +260,10 @@ export default async function TeamPage(props: {
       title: ev.title,
       place: ev.place,
       mapUrl: ev.map_url,
+      registrationUrl: ev.registration_url ?? null,
+      regUntil: ev.registration_deadline ? `${dayKey(ev.registration_deadline).split("-").reverse().join(".")} ${timeKey(ev.registration_deadline)}` : null,
+      remindHours: ev.remind_hours_before ?? null,
+      canRemind: ev.registration_deadline ? new Date(ev.registration_deadline) > new Date() : false,
       description: ev.description,
       eventId: String(ev.id),
     })),
@@ -290,6 +320,12 @@ export default async function TeamPage(props: {
     planned: wt(lang, "cal_planned"),
     places: wt(lang, "cal_places"),
     map: wt(lang, "map_open"),
+    register: wt(lang, "reg_open"),
+    regUntil: wt(lang, "cal_reg_until", { when: "{when}" }),
+    remindOn: wt(lang, "cal_remind_on", { h: "{h}" }),
+    remindOff: wt(lang, "cal_remind_off"),
+    btnRemindOn: wt(lang, "btn_remind_on"),
+    btnRemindOff: wt(lang, "btn_remind_off"),
     del: wt(lang, "cal_delete"),
     confirmDel: wt(lang, "cal_confirm_delete"),
     kinds: Object.fromEntries(calKinds.map((k) => [k, wt(lang, `kind_${k}` as WebKey)])) as Record<CalKind, string>,
@@ -339,6 +375,7 @@ export default async function TeamPage(props: {
               teamId={String(team.id)}
               canEdit={isAdmin}
               deleteAction={deleteEventAction}
+              remindAction={toggleEventReminderAction}
               labels={calLabels}
             />
           </div>
@@ -405,7 +442,32 @@ export default async function TeamPage(props: {
                     {wt(lang, "f_map_url")}
                     <input type="url" name="map_url" maxLength={500} placeholder="https://maps.app.goo.gl/…" />
                   </label>
-<label className="field">
+                  <label className="field">
+                    {wt(lang, "f_reg_url")}
+                    <input type="url" name="registration_url" maxLength={500} placeholder="https://…" />
+                  </label>
+                  <div className="form-row">
+                    <label className="field">
+                      {wt(lang, "f_reg_date")}
+                      <input type="date" name="reg_date" />
+                    </label>
+                    <label className="field">
+                      {wt(lang, "f_reg_time")}
+                      <input type="time" name="reg_time" defaultValue="23:59" />
+                    </label>
+                  </div>
+                  <label className="field">
+                    {wt(lang, "f_remind")}
+                    <select name="remind" defaultValue="">
+                      <option value="">{wt(lang, "remind_none")}</option>
+                      {[6, 24, 48, 72].map((h) => (
+                        <option key={h} value={h}>
+                          {wt(lang, "remind_before", { h })}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
                     {wt(lang, "cal_f_desc")}
                     <textarea name="description" rows={3} maxLength={1000} />
                   </label>

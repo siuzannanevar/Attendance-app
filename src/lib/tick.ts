@@ -18,9 +18,10 @@ function isRetryable(e: unknown): boolean {
 //  B) публикует опросы, у которых наступило время;
 //  C) предупреждает организаторов (в личку) о недоборе и пишет, кто ещё не ответил;
 //  D) возвращает «Отвечу позже» через час;
-//  E) при недоборе пишет запасным игрокам лично, по очереди.
+//  E) при недоборе пишет запасным игрокам лично, по очереди;
+//  F) напоминает в группе об окончании регистрации на турнир (только если организатор включил это для турнира).
 export async function runTick(api: Api, onlyTeamId?: string | number) {
-  const stats = { created: 0, published: 0, reminded: 0, alerts: 0, laters: 0, reserves: 0, errors: 0 };
+  const stats = { created: 0, published: 0, reminded: 0, alerts: 0, laters: 0, reserves: 0, eventReminders: 0, errors: 0 };
   const teamFilter = onlyTeamId ? sql`and tm.id = ${onlyTeamId}` : sql``;
 
   // ---------- A. Создать тренировки по расписанию
@@ -297,6 +298,66 @@ export async function runTick(api: Api, onlyTeamId?: string | number) {
       console.error("tick reserve step:", e);
       stats.errors++;
     }
+  }
+
+  // ---------- F. Напоминание в группу: скоро закончится регистрация на турнир.
+  // Только для турниров, у которых организатор включил напоминание; каждое уходит один раз.
+  try {
+    const regs = await sql`
+      select ev.id, ev.title, ev.starts_at, ev.place, ev.registration_url, ev.registration_deadline,
+             tm.id as team_id, tm.chat_id, tm.timezone, tm.language
+      from events ev join teams tm on tm.id = ev.team_id
+      where ev.remind_hours_before is not null and ev.reminded_at is null
+        and ev.registration_deadline is not null
+        and ev.registration_deadline > now()
+        and ev.registration_deadline - make_interval(hours => ev.remind_hours_before) <= now()
+        ${teamFilter}`;
+
+    for (const ev of regs) {
+      // «Занимаем» напоминание, чтобы два запуска одновременно не отправили его дважды
+      const [claim] = await sql`
+        update events set reminded_at = now()
+        where id = ${ev.id} and reminded_at is null and remind_hours_before is not null
+        returning id`;
+      if (!claim) continue;
+
+      const lang = ev.language as Lang;
+      let text = t(lang, "event_reg_reminder", {
+        title: ev.title,
+        deadline: formatWhen(ev.registration_deadline, ev.timezone, lang),
+        when: formatWhen(ev.starts_at, ev.timezone, lang),
+      });
+      if (ev.place) text += "\n" + ev.place;
+      const kb = ev.registration_url ? new InlineKeyboard().url(t(lang, "btn_register"), ev.registration_url) : undefined;
+
+      try {
+        if (ev.chat_id) {
+          await api.sendMessage(ev.chat_id, text, kb ? { reply_markup: kb } : undefined);
+          stats.eventReminders++;
+        } else {
+          // группа к команде не привязана: пишем организаторам лично
+          const admins = await sql`
+            select u.telegram_id from memberships m join users u on u.id = m.user_id
+            where m.team_id = ${ev.team_id} and m.role = 'admin'`;
+          for (const a of admins) {
+            try {
+              await api.sendMessage(a.telegram_id, text, kb ? { reply_markup: kb } : undefined);
+              stats.eventReminders++;
+            } catch {
+              /* организатор не начинал диалог с ботом */
+            }
+          }
+        }
+      } catch (e) {
+        console.error("tick event reminder:", e);
+        stats.errors++;
+        // временный сбой (сеть, лимит Telegram): вернём напоминание в очередь, следующий запуск повторит
+        if (isRetryable(e)) await sql`update events set reminded_at = null where id = ${ev.id}`;
+      }
+    }
+  } catch (e) {
+    console.error("tick event reminders (миграция 018 выполнена?):", e);
+    stats.errors++;
   }
 
   return stats;

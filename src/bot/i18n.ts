@@ -150,6 +150,8 @@ const ru = {
   reserve_ask: "Не хватает игроков на тренировку {when} ({team}). Сможете прийти?",
   reserve_org_asked: "Не хватает игроков на тренировку {when} ({team}). Запрос отправлен запасным: {names}.",
   btn_call: "Позвать ещё в группе",
+  event_reg_reminder: "⏰ Скоро закончится регистрация на турнир «{title}»: до {deadline}.\nСам турнир: {when}.",
+  btn_register: "Зарегистрироваться",
   btn_invite_text: "Текст для приглашения",
   btn_map: "📍 Открыть на карте",
   call_group:
@@ -364,6 +366,8 @@ const en: typeof ru = {
   reserve_ask: "Not enough players for the training {when} ({team}). Can you come?",
   reserve_org_asked: "Not enough players for the training {when} ({team}). Asked the substitutes: {names}.",
   btn_call: "Call for players in the group",
+  event_reg_reminder: "⏰ Registration for the tournament “{title}” closes soon: {deadline}.\nTournament: {when}.",
+  btn_register: "Register",
   btn_invite_text: "Invitation text",
   btn_map: "📍 Open on map",
   call_group:
@@ -578,6 +582,8 @@ const et: typeof ru = {
   reserve_ask: "Treeningule {when} ({team}) napib mängijaid. Kas saad tulla?",
   reserve_org_asked: "Treeningule {when} ({team}) napib mängijaid. Päring saadetud varumängijatele: {names}.",
   btn_call: "Kutsu gruppi lisamängijaid",
+  event_reg_reminder: "⏰ Turniiri „{title}“ registreerimine lõpeb varsti: {deadline}.\nTurniir: {when}.",
+  btn_register: "Registreeru",
   btn_invite_text: "Kutsetekst",
   btn_map: "📍 Ava kaardil",
   call_group:
