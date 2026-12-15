@@ -13,6 +13,10 @@ function isRetryable(e: unknown): boolean {
   return code === undefined || code === 429 || code >= 500;
 }
 
+// За сколько часов до тренировки бот начинает писать запасным игрокам (если всё ещё не хватает людей).
+// Не зависит от remind_hours_before команды: тот управляет только предупреждением организаторов (шаг C).
+const RESERVE_ASK_HOURS_BEFORE = 24;
+
 // «Тик» планировщика. Безопасно вызывать сколько угодно раз: повторно ничего не отправит.
 //  A) создаёт ближайшие тренировки по расписанию (на 14 дней вперёд);
 //  B) публикует опросы, у которых наступило время;
@@ -204,6 +208,8 @@ export async function runTick(api: Api, onlyTeamId?: string | number) {
   }
 
   // ---------- E. Запасные: при недоборе бот сам пишет им лично, по очереди из списка запасных.
+  // Порядок: сначала места занимают те, кто нажал «Иду», затем очередь (loadSeats считает и очередь),
+  // и только если даже с очередью людей меньше нужного, за 24 часа до тренировки пишем запасным.
   // Спрашиваем столько человек, сколько не хватает. Кто отказался или не ответил за 2 часа, того заменяет следующий.
   const short = await sql`
     select tr.id, tr.team_id, tr.needed_players, tr.starts_at,
@@ -212,7 +218,7 @@ export async function runTick(api: Api, onlyTeamId?: string | number) {
     where tr.cancelled_at is null and tr.needed_players is not null
       and tr.poll_message_id > 0
       and tr.starts_at > now() + interval '1 hour'
-      and tr.starts_at - make_interval(hours => tm.remind_hours_before) <= now()
+      and tr.starts_at - make_interval(hours => ${RESERVE_ASK_HOURS_BEFORE}::int) <= now()
       and exists (select 1 from memberships m where m.team_id = tr.team_id and m.reserve_order is not null)
       ${teamFilter}`;
 
