@@ -139,8 +139,10 @@ export async function runTick(api: Api, onlyTeamId?: string | number) {
           if (unanswered.length > 0) {
             text += "\n" + t(lang, "alert_unanswered", { names: unanswered.map((u) => u.first_name).join(", ") });
           }
-          const kb = new InlineKeyboard()
-            .text(t(lang, "btn_call"), `sf:call:${row.id}`)
+          const kb = new InlineKeyboard();
+          // Есть кому напомнить: кнопка пишет в группу короткое напоминание (без повторного опроса)
+          if (unanswered.length > 0) kb.text(t(lang, "btn_nudge"), `sf:nudge:${row.id}`).row();
+          kb.text(t(lang, "btn_call"), `sf:call:${row.id}`)
             .row()
             .text(t(lang, "btn_invite_text"), `sf:text:${row.id}`);
           try {

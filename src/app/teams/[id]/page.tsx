@@ -399,6 +399,7 @@ export default async function TeamPage(props: {
                     <label className="field">
                       {wt(lang, "f_need")}
                       <input type="number" name="need" min={0} max={999} defaultValue={12} />
+                      <span className="muted small">{wt(lang, "f_need_hint")}</span>
                     </label>
                     <label className="field">
                       {wt(lang, "f_place")}
@@ -509,6 +510,7 @@ export default async function TeamPage(props: {
                   <label className="field">
                     {wt(lang, "f_need")}
                     <input type="number" name="need" min={0} max={999} defaultValue={12} />
+                    <span className="muted small">{wt(lang, "f_need_hint")}</span>
                   </label>
                   <label className="field">
                     {wt(lang, "f_place")}
@@ -807,6 +809,7 @@ export default async function TeamPage(props: {
                         <label className="field">
                           {wt(lang, "f_need")}
                           <input type="number" name="need" min={0} max={999} defaultValue={Number(s.needed_players ?? 0)} />
+                          <span className="muted small">{wt(lang, "f_need_hint")}</span>
                         </label>
                         <label className="field">
                           {wt(lang, "f_place")}
@@ -920,6 +923,7 @@ export default async function TeamPage(props: {
                   <label className="field">
                     {wt(lang, "f_need")}
                     <input type="number" name="need" min={0} max={999} defaultValue={12} />
+                    <span className="muted small">{wt(lang, "f_need_hint")}</span>
                   </label>
                 </div>
                 <label className="field">

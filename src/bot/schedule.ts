@@ -370,15 +370,15 @@ export function registerSchedule(bot: Bot) {
     return ctx.answerCallbackQuery();
   });
 
-  // ----- Кнопки из предупреждения о недоборе: позвать ещё / текст приглашения
-  bot.callbackQuery(/^sf:(call|text):(\d+)$/, async (ctx) => {
+  // ----- Кнопки из предупреждения о недоборе: напомнить неответившим / позвать ещё / текст приглашения
+  bot.callbackQuery(/^sf:(call|text|nudge):(\d+)$/, async (ctx) => {
     const match = ctx.match as RegExpMatchArray;
     const action = match[1];
     const trainingId = match[2];
     const user = await ensureUser(ctx);
 
     const [tr] = await sql`
-      select tr.id, tr.starts_at, tr.place, tr.map_url, tr.needed_players, tr.poll_message_id,
+      select tr.id, tr.team_id, tr.starts_at, tr.cancelled_at, tr.place, tr.map_url, tr.needed_players, tr.poll_message_id,
              tm.name as team_name, tm.chat_id, tm.language, tm.timezone
       from trainings tr
       join teams tm on tm.id = tr.team_id
@@ -394,6 +394,34 @@ export function registerSchedule(bot: Bot) {
 
     const teamLang = tr.language as Lang;
     const when = formatWhen(tr.starts_at, tr.timezone, teamLang);
+
+    // Напоминание неответившим: короткое сообщение в группу (не новый опрос), в ответ на сам опрос
+    if (action === "nudge") {
+      if (!tr.chat_id) return ctx.answerCallbackQuery({ text: t(user.lang, "schedule_no_group"), show_alert: true });
+      if (tr.cancelled_at || new Date(tr.starts_at) <= new Date()) {
+        return ctx.answerCallbackQuery({ text: t(user.lang, "cancel_gone"), show_alert: true });
+      }
+      // «Не ответили» считаем так же, как в предупреждении организатору (lib/tick.ts, шаг C)
+      const unanswered = await sql`
+        select u.first_name, u.username
+        from memberships m join users u on u.id = m.user_id
+        where m.team_id = ${tr.team_id} and m.plays
+          and not exists (
+            select 1 from rsvps r
+            where r.training_id = ${trainingId} and r.user_id = m.user_id
+              and (r.status in ('going', 'not_going') or r.remind_at > now()))
+        order by u.first_name`;
+      if (unanswered.length === 0) return ctx.answerCallbackQuery({ text: t(user.lang, "nudge_none") });
+      // @username уведомляет человека в Telegram; без username пишем просто имя
+      const names = unanswered.map((u) => (u.username ? `@${u.username}` : u.first_name)).join(", ");
+      await ctx.api.sendMessage(tr.chat_id, t(teamLang, "nudge_group", { when, names }), {
+        reply_parameters:
+          Number(tr.poll_message_id) > 0
+            ? { message_id: Number(tr.poll_message_id), allow_sending_without_reply: true }
+            : undefined,
+      });
+      return ctx.answerCallbackQuery({ text: t(user.lang, "nudge_sent") });
+    }
 
     if (action === "call") {
       if (!tr.chat_id) return ctx.answerCallbackQuery({ text: t(user.lang, "schedule_no_group"), show_alert: true });

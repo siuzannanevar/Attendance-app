@@ -77,7 +77,7 @@ const ru = {
   newtraining_notlinked:
     "Эта группа не привязана к команде, или вы не организатор этой команды. Привязка: /linkgroup",
   newtraining_format:
-    "Формат: /newtraining ДД.ММ ЧЧ:ММ МЕСТ Место\nПример: /newtraining 15.10 19:00 12 Спортзал колледжа\nСсылку на карту (Google Maps и т.п.) можно добавить в конце: под опросом появится кнопка «Открыть на карте».",
+    "Формат: /newtraining ДД.ММ ЧЧ:ММ МЕСТ Место\nПример: /newtraining 15.10 19:00 12 Спортзал колледжа\nСсылку на карту (Google Maps и т.п.) можно добавить в конце: под опросом появится кнопка «Открыть на карте».\n\nМЕСТ — сколько игроков нужно на тренировку. Столько человек получат места, остальные встанут в очередь. Если идёт меньше, бот предупредит вас и позовёт запасных. 0 — без ограничения.",
   newtraining_baddate: "Похоже, дата или время указаны неверно. Пример: 15.10 19:00",
   newtraining_nodate: "Не получилось определить дату. Пример: 15.10 19:00",
   newtraining_no_admin_team: "Вы не организатор ни одной команды. Создайте команду: /newteam",
@@ -109,7 +109,7 @@ const ru = {
   choose_team: "Для какой команды?",
 
   schedule_usage:
-    "Формат: /newschedule ДНИ ЧЧ:ММ МЕСТ Место\nПример: /newschedule ср,пт 19:00 12 Спортзал колледжа\nСсылку на карту можно добавить в конце после места.\nДни: пн, вт, ср, чт, пт, сб, вс (или цифры 1–7)\nЧерез неделю: добавьте /2 к дням, например пт/2 (раз в 3 недели — /3, раз в 4 — /4). Чтобы начать со следующей недели, добавьте + в конце дней: пт+ (каждую неделю) или пт/2+ (раз в 2 недели)",
+    "Формат: /newschedule ДНИ ЧЧ:ММ МЕСТ Место\nПример: /newschedule ср,пт 19:00 12 Спортзал колледжа\nСсылку на карту можно добавить в конце после места.\nДни: пн, вт, ср, чт, пт, сб, вс (или цифры 1–7)\nЧерез неделю: добавьте /2 к дням, например пт/2 (раз в 3 недели — /3, раз в 4 — /4). Чтобы начать со следующей недели, добавьте + в конце дней: пт+ (каждую неделю) или пт/2+ (раз в 2 недели)\n\nМЕСТ — сколько игроков нужно на тренировку. Столько человек получат места, остальные встанут в очередь. Если идёт меньше, бот предупредит вас и позовёт запасных. 0 — без ограничения.",
   schedule_bad_day:
     "Не понимаю день недели «{day}». Используйте: пн, вт, ср, чт, пт, сб, вс или цифры 1–7.",
   schedule_bad_time: "Время указано неверно. Пример: 19:00",
@@ -158,6 +158,11 @@ const ru = {
     "Нужно ещё игроков: {missing}! Тренировка {when}. Нажмите «Иду» в опросе выше или позовите друга.",
   call_sent: "Отправлено в группу.",
   call_enough: "Игроков уже достаточно.",
+  btn_nudge: "Напомнить неответившим",
+  nudge_group:
+    "⏰ Напоминание о тренировке {when}.\nЕщё не ответили: {names}.\nПожалуйста, нажмите «Иду» или «Не иду» в опросе выше. Места получают те, кто ответил первым: если не ответите, место может занять кто-то другой.",
+  nudge_sent: "Напоминание отправлено в группу.",
+  nudge_none: "Все уже ответили.",
   invite_text:
     "{team}: ищем игроков на тренировку {when}{place}. Нужно ещё {missing}. Пишите: {contact}",
   invite_text_hint: "Перешлите это сообщение в другие чаты:",
@@ -293,7 +298,7 @@ const en: typeof ru = {
   newtraining_notlinked:
     "This group is not linked to a team, or you are not an organizer of that team. Link it with /linkgroup",
   newtraining_format:
-    "Format: /newtraining DD.MM HH:MM PLACES Place\nExample: /newtraining 15.10 19:00 12 College gym\nYou can add a map link (Google Maps etc.) at the end: the poll will get an “Open on map” button.",
+    "Format: /newtraining DD.MM HH:MM PLACES Place\nExample: /newtraining 15.10 19:00 12 College gym\nYou can add a map link (Google Maps etc.) at the end: the poll will get an “Open on map” button.\n\nPLACES — how many players you need. That many get a spot, the rest go on the waiting list. If fewer are going, the bot warns you and calls the substitutes. 0 — no limit.",
   newtraining_baddate: "The date or time looks invalid. Example: 15.10 19:00",
   newtraining_nodate: "Could not work out the date. Example: 15.10 19:00",
   newtraining_no_admin_team: "You are not an organizer of any team. Create one: /newteam",
@@ -325,7 +330,7 @@ const en: typeof ru = {
   choose_team: "Which team?",
 
   schedule_usage:
-    "Format: /newschedule DAYS HH:MM PLACES Place\nExample: /newschedule wed,fri 19:00 12 College gym\nYou can add a map link at the end, after the place.\nDays: mon, tue, wed, thu, fri, sat, sun (or numbers 1–7)\nEvery other week: add /2 to the days, e.g. fri/2 (every 3 weeks — /3, every 4 — /4). To start from next week add + after the days: fri+ (weekly) or fri/2+ (every other week)",
+    "Format: /newschedule DAYS HH:MM PLACES Place\nExample: /newschedule wed,fri 19:00 12 College gym\nYou can add a map link at the end, after the place.\nDays: mon, tue, wed, thu, fri, sat, sun (or numbers 1–7)\nEvery other week: add /2 to the days, e.g. fri/2 (every 3 weeks — /3, every 4 — /4). To start from next week add + after the days: fri+ (weekly) or fri/2+ (every other week)\n\nPLACES — how many players you need. That many get a spot, the rest go on the waiting list. If fewer are going, the bot warns you and calls the substitutes. 0 — no limit.",
   schedule_bad_day:
     "I don't understand the weekday “{day}”. Use: mon, tue, wed, thu, fri, sat, sun or numbers 1–7.",
   schedule_bad_time: "The time looks invalid. Example: 19:00",
@@ -374,6 +379,11 @@ const en: typeof ru = {
     "We need {missing} more players! Training {when}. Press “I'm in” in the poll above or bring a friend.",
   call_sent: "Sent to the group.",
   call_enough: "There are already enough players.",
+  btn_nudge: "Remind those who haven't answered",
+  nudge_group:
+    "⏰ Reminder about the training on {when}.\nNo answer yet: {names}.\nPlease press “I'm in” or “I'm out” in the poll above. Spots go to those who answer first: if you don't answer, someone else may take your spot.",
+  nudge_sent: "Reminder sent to the group.",
+  nudge_none: "Everyone has already answered.",
   invite_text:
     "{team}: looking for players for training {when}{place}. {missing} more needed. Contact: {contact}",
   invite_text_hint: "Forward this message to other chats:",
@@ -509,7 +519,7 @@ const et: typeof ru = {
   newtraining_notlinked:
     "See grupp pole meeskonnaga seotud või sa pole selle meeskonna korraldaja. Seo grupp käsuga /linkgroup",
   newtraining_format:
-    "Vorming: /newtraining PP.KK HH:MM MÄNGIJAID Koht\nNäide: /newtraining 15.10 19:00 12 Kolledži spordisaal\nLõppu võib lisada kaardilingi (Google Maps vms): küsitluse alla ilmub nupp „Ava kaardil“.",
+    "Vorming: /newtraining PP.KK HH:MM MÄNGIJAID Koht\nNäide: /newtraining 15.10 19:00 12 Kolledži spordisaal\nLõppu võib lisada kaardilingi (Google Maps vms): küsitluse alla ilmub nupp „Ava kaardil“.\n\nMÄNGIJAID — mitu mängijat on vaja. Nii paljud saavad koha, ülejäänud lähevad ootejärjekorda. Kui tulijaid on vähem, hoiatab bot sind ja kutsub varumängijaid. 0 — piiranguta.",
   newtraining_baddate: "Kuupäev või kellaaeg tundub vale. Näide: 15.10 19:00",
   newtraining_nodate: "Kuupäeva ei õnnestunud tuvastada. Näide: 15.10 19:00",
   newtraining_no_admin_team: "Sa ei ole ühegi meeskonna korraldaja. Loo meeskond: /newteam",
@@ -541,7 +551,7 @@ const et: typeof ru = {
   choose_team: "Millise meeskonna jaoks?",
 
   schedule_usage:
-    "Vorming: /newschedule PÄEVAD HH:MM PLACES Koht\nNäide: /newschedule k,r 19:00 12 Kolledži spordisaal\nKaardilingi võib lisada lõppu, koha järele.\nPäevad: e, t, k, n, r, l, p (või numbrid 1–7)\nIga teine nädal: lisa päevadele /2, nt r/2 (iga 3. nädal — /3, iga 4. — /4). Et alustada järgmisest nädalast, lisa päevadele +: r+ (iga nädal) või r/2+ (iga teine nädal)",
+    "Vorming: /newschedule PÄEVAD HH:MM PLACES Koht\nNäide: /newschedule k,r 19:00 12 Kolledži spordisaal\nKaardilingi võib lisada lõppu, koha järele.\nPäevad: e, t, k, n, r, l, p (või numbrid 1–7)\nIga teine nädal: lisa päevadele /2, nt r/2 (iga 3. nädal — /3, iga 4. — /4). Et alustada järgmisest nädalast, lisa päevadele +: r+ (iga nädal) või r/2+ (iga teine nädal)\n\nMÄNGIJAID — mitu mängijat on vaja. Nii paljud saavad koha, ülejäänud lähevad ootejärjekorda. Kui tulijaid on vähem, hoiatab bot sind ja kutsub varumängijaid. 0 — piiranguta.",
   schedule_bad_day:
     "Ma ei saa nädalapäevast „{day}” aru. Kasuta: e, t, k, n, r, l, p või numbreid 1–7.",
   schedule_bad_time: "Kellaaeg tundub vale. Näide: 19:00",
@@ -590,6 +600,11 @@ const et: typeof ru = {
     "Vaja on veel {missing} mängijat! Treening {when}. Vajuta ülal küsitluses „Tulen” või too sõber kaasa.",
   call_sent: "Gruppi saadetud.",
   call_enough: "Mängijaid on juba piisavalt.",
+  btn_nudge: "Tuleta meelde vastamata jätnutele",
+  nudge_group:
+    "⏰ Meeldetuletus treeningu kohta: {when}.\nVeel pole vastanud: {names}.\nPalun vajuta ülal küsitluses „Tulen” või „Ei tule”. Kohad saavad need, kes vastavad esimesena: kui sa ei vasta, võib koha võtta keegi teine.",
+  nudge_sent: "Meeldetuletus saadetud gruppi.",
+  nudge_none: "Kõik on juba vastanud.",
   invite_text:
     "{team}: otsime mängijaid treeninguks {when}{place}. Vaja on veel {missing}. Kontakt: {contact}",
   invite_text_hint: "Edasta see sõnum teistesse vestlustesse:",
