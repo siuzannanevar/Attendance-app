@@ -31,6 +31,9 @@ const ru = {
     "/schedule — расписание\n" +
     "/timing ОПРОС НАПОМИНАНИЕ — за сколько часов публиковать (по умолчанию 48 и 24)\n" +
     "/newtraining ДД.ММ ЧЧ:ММ МЕСТ Место — разовая тренировка\n" +
+    "/newtemplate ИМЯ ЧЧ:ММ МЕСТ Место — сохранить заготовку тренировки\n" +
+    "/templates — заготовки (список, удаление)\n" +
+    "/go ИМЯ [ДД.ММ] — создать тренировку по заготовке\n" +
     "/canceltraining — отменить тренировку\n" +
     "/reserve — запасные игроки (список и код)\n" +
     "/login — ссылка для входа на сайт\n" +
@@ -158,6 +161,18 @@ const ru = {
     "Нужно ещё игроков: {missing}! Тренировка {when}. Нажмите «Иду» в опросе выше или позовите друга.",
   call_sent: "Отправлено в группу.",
   call_enough: "Игроков уже достаточно.",
+  tpl_usage:
+    "Формат: /newtemplate ИМЯ ЧЧ:ММ МЕСТ Место\nПример: /newtemplate ср 19:00 12 Спортзал колледжа\n\nЗаготовка — это сохранённые время, число игроков и место для разовых тренировок. Потом тренировку можно создать одной командой: /go ср\n\nИмя — одно слово до 20 символов (буквы, цифры, - и _). Если имя — день недели (ср, пт…), то /go без даты берёт ближайший такой день. Заготовка с тем же именем будет обновлена.\nМЕСТ — сколько игроков нужно: столько получат места, остальные встанут в очередь; 0 — без ограничения. Ссылку на карту можно добавить в конце после места.",
+  tpl_saved: "Заготовка «{name}» сохранена: {details}.\nСоздать тренировку: /go {name} (или с датой: /go {name} ДД.ММ).",
+  tpl_error: "Не получилось сохранить заготовку. Проверьте данные и попробуйте ещё раз.",
+  tpl_list_title: "Заготовки команды «{team}»",
+  tpl_list_empty: "Заготовок пока нет. Создать: /newtemplate ср 19:00 12 Спортзал",
+  tpl_list_hint: "Создать тренировку: /go ИМЯ [ДД.ММ]. Если имя — день недели (ср, пт…), дату можно не указывать. Кнопка ✖ удаляет заготовку.",
+  tpl_deleted: "Заготовка удалена.",
+  go_usage:
+    "Формат: /go ИМЯ [ДД.ММ]\nПримеры:\n/go ср — опрос на ближайшую среду по заготовке «ср»\n/go игра 25.12 — опрос на 25.12 по заготовке «игра»\nЗаготовки: /templates, создать: /newtemplate",
+  go_notfound: "Заготовки «{name}» нет. Список заготовок: /templates",
+  go_needdate: "Для заготовки «{name}» нужна дата: /go {name} ДД.ММ",
   btn_nudge: "Напомнить неответившим",
   nudge_group:
     "⏰ Напоминание о тренировке {when}.\nЕщё не ответили: {names}.\nПожалуйста, нажмите «Иду» или «Не иду» в опросе выше. Места получают те, кто ответил первым: если не ответите, место может занять кто-то другой.",
@@ -252,6 +267,9 @@ const en: typeof ru = {
     "/schedule — the schedule\n" +
     "/timing POLL REMINDER — how many hours before to post (default 48 and 24)\n" +
     "/newtraining DD.MM HH:MM PLACES Place — a one-off training\n" +
+    "/newtemplate NAME HH:MM PLACES Place — save a training template\n" +
+    "/templates — templates (list, delete)\n" +
+    "/go NAME [DD.MM] — create a training from a template\n" +
     "/canceltraining — cancel a training\n" +
     "/reserve — substitute players (list and code)\n" +
     "/login — sign-in link for the website\n" +
@@ -379,6 +397,18 @@ const en: typeof ru = {
     "We need {missing} more players! Training {when}. Press “I'm in” in the poll above or bring a friend.",
   call_sent: "Sent to the group.",
   call_enough: "There are already enough players.",
+  tpl_usage:
+    "Format: /newtemplate NAME HH:MM PLACES Place\nExample: /newtemplate wed 19:00 12 College gym\n\nA template saves the time, number of players and place for one-off trainings. Later you can create the training with one command: /go wed\n\nThe name is one word, up to 20 characters (letters, digits, - and _). If the name is a weekday (wed, fri…), /go without a date uses the nearest such day. A template with the same name is updated.\nPLACES — how many players you need: that many get a spot, the rest go on the waiting list; 0 — no limit. You can add a map link at the end, after the place.",
+  tpl_saved: "Template “{name}” saved: {details}.\nCreate a training: /go {name} (or with a date: /go {name} DD.MM).",
+  tpl_error: "Could not save the template. Check the data and try again.",
+  tpl_list_title: "Templates of team “{team}”",
+  tpl_list_empty: "No templates yet. Create one: /newtemplate wed 19:00 12 Gym",
+  tpl_list_hint: "Create a training: /go NAME [DD.MM]. If the name is a weekday (wed, fri…), you can leave out the date. The ✖ button deletes a template.",
+  tpl_deleted: "Template deleted.",
+  go_usage:
+    "Format: /go NAME [DD.MM]\nExamples:\n/go wed — poll for the nearest Wednesday from the template “wed”\n/go game 25.12 — poll for 25.12 from the template “game”\nTemplates: /templates, create: /newtemplate",
+  go_notfound: "There is no template “{name}”. List of templates: /templates",
+  go_needdate: "The template “{name}” needs a date: /go {name} DD.MM",
   btn_nudge: "Remind those who haven't answered",
   nudge_group:
     "⏰ Reminder about the training on {when}.\nNo answer yet: {names}.\nPlease press “I'm in” or “I'm out” in the poll above. Spots go to those who answer first: if you don't answer, someone else may take your spot.",
@@ -473,6 +503,9 @@ const et: typeof ru = {
     "/schedule — ajakava\n" +
     "/timing KÜSITLUS MEELDETULETUS — mitu tundi enne postitada (vaikimisi 48 ja 24)\n" +
     "/newtraining PP.KK HH:MM PLACES Koht — ühekordne treening\n" +
+    "/newtemplate NIMI HH:MM PLACES Koht — salvesta treeningumall\n" +
+    "/templates — mallid (loend, kustutamine)\n" +
+    "/go NIMI [PP.KK] — loo treening mallist\n" +
     "/canceltraining — tühista treening\n" +
     "/reserve — varumängijad (nimekiri ja kood)\n" +
     "/login — sisselogimise link veebisaidile\n" +
@@ -600,6 +633,18 @@ const et: typeof ru = {
     "Vaja on veel {missing} mängijat! Treening {when}. Vajuta ülal küsitluses „Tulen” või too sõber kaasa.",
   call_sent: "Gruppi saadetud.",
   call_enough: "Mängijaid on juba piisavalt.",
+  tpl_usage:
+    "Vorming: /newtemplate NIMI HH:MM PLACES Koht\nNäide: /newtemplate k 19:00 12 Kolledži spordisaal\n\nMall salvestab ühekordsete treeningute aja, mängijate arvu ja koha. Hiljem saab treeningu luua ühe käsuga: /go k\n\nNimi on üks sõna, kuni 20 märki (tähed, numbrid, - ja _). Kui nimi on nädalapäev (k, r…), võtab /go ilma kuupäevata lähima sellise päeva. Sama nimega mall uuendatakse.\nPLACES — mitu mängijat on vaja: nii paljud saavad koha, ülejäänud lähevad ootejärjekorda; 0 — piiranguta. Kaardilingi võib lisada lõppu, koha järele.",
+  tpl_saved: "Mall „{name}” salvestatud: {details}.\nLoo treening: /go {name} (või kuupäevaga: /go {name} PP.KK).",
+  tpl_error: "Malli salvestamine ei õnnestunud. Kontrolli andmeid ja proovi uuesti.",
+  tpl_list_title: "Meeskonna „{team}” mallid",
+  tpl_list_empty: "Malle pole veel. Loo: /newtemplate k 19:00 12 Spordisaal",
+  tpl_list_hint: "Loo treening: /go NIMI [PP.KK]. Kui nimi on nädalapäev (k, r…), võib kuupäeva ära jätta. Nupp ✖ kustutab malli.",
+  tpl_deleted: "Mall kustutatud.",
+  go_usage:
+    "Vorming: /go NIMI [PP.KK]\nNäited:\n/go k — küsitlus lähimaks kolmapäevaks malli „k” järgi\n/go mäng 25.12 — küsitlus 25.12 malli „mäng” järgi\nMallid: /templates, loo: /newtemplate",
+  go_notfound: "Malli „{name}” pole. Mallide loend: /templates",
+  go_needdate: "Mall „{name}” vajab kuupäeva: /go {name} PP.KK",
   btn_nudge: "Tuleta meelde vastamata jätnutele",
   nudge_group:
     "⏰ Meeldetuletus treeningu kohta: {when}.\nVeel pole vastanud: {names}.\nPalun vajuta ülal küsitluses „Tulen” või „Ei tule”. Kohad saavad need, kes vastavad esimesena: kui sa ei vasta, võib koha võtta keegi teine.",

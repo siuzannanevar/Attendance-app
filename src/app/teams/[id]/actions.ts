@@ -15,6 +15,7 @@ import { runTick } from "@/lib/tick";
 import { normalizeMapUrl } from "@/lib/map-url";
 import { updateSlot } from "@/lib/slots";
 import { removeMember, setOrganizer, togglePlays } from "@/lib/members";
+import { TEMPLATE_NAME_RE, saveTemplate, templateArgs, type Template } from "@/lib/templates";
 
 // Проверяет вход и доступ к команде (admin = true: только организатор)
 async function requireMember(teamId: string, admin: boolean) {
@@ -303,4 +304,63 @@ export async function removeGuestAction(formData: FormData): Promise<void> {
 
   const res = await removeGuest(bot.api, user.id, trainingId, guestId, teamId);
   done(teamId, res.result === "ok" ? "guest_removed" : "err");
+}
+
+// ---------- Заготовки разовых тренировок
+export async function saveTemplateAction(formData: FormData): Promise<void> {
+  const teamId = String(formData.get("team") ?? "");
+  const { user } = await requireMember(teamId, true);
+
+  const name = String(formData.get("name") ?? "").trim();
+  if (!TEMPLATE_NAME_RE.test(name)) done(teamId, "tpl_badname");
+  const time = String(formData.get("time") ?? "");
+  const tm = time.match(/^(\d{1,2}):(\d{2})$/);
+  if (!tm || Number(tm[1]) > 23 || Number(tm[2]) > 59) done(teamId, "err");
+  const need = Math.max(0, Math.min(999, Number(formData.get("need") ?? 0) || 0));
+  const place = String(formData.get("place") ?? "").replace(/\s+/g, " ").trim().slice(0, 100);
+  const mapRaw = String(formData.get("map_url") ?? "").trim();
+  const mapUrl = mapRaw ? normalizeMapUrl(mapRaw) : null;
+  if (mapRaw && !mapUrl) done(teamId, "tpl_badmap");
+
+  const code = await saveTemplate(teamId, user.id, {
+    name,
+    time: `${String(Number(tm[1])).padStart(2, "0")}:${tm[2]}`,
+    need,
+    place,
+    mapUrl,
+  });
+  done(teamId, code);
+}
+
+export async function deleteTemplateAction(formData: FormData): Promise<void> {
+  const teamId = String(formData.get("team") ?? "");
+  const tplId = String(formData.get("template") ?? "");
+  await requireMember(teamId, true);
+  if (!/^\d+$/.test(tplId)) done(teamId, "err");
+  await sql`delete from training_templates where id = ${tplId} and team_id = ${teamId}`;
+  done(teamId, "tpl_deleted");
+}
+
+// Тренировка по заготовке: время, число игроков и место берутся из заготовки, дату выбирает организатор
+export async function createFromTemplateAction(formData: FormData): Promise<void> {
+  const teamId = String(formData.get("team") ?? "");
+  const tplId = String(formData.get("template") ?? "");
+  const { user, team } = await requireMember(teamId, true);
+  if (!/^\d+$/.test(tplId)) done(teamId, "err");
+
+  const [tpl] = await sql`
+    select id, team_id, name, start_time, place, map_url, needed_players
+    from training_templates where id = ${tplId} and team_id = ${teamId}`;
+  if (!tpl) done(teamId, "err");
+
+  const date = String(formData.get("date") ?? "");
+  const d = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!d) done(teamId, "format");
+  const today = new Date().toISOString().slice(0, 10);
+  const daysAhead = (new Date(date + "T00:00:00Z").getTime() - Date.now()) / 86400000;
+  if (date < today || daysAhead > 360) done(teamId, "baddate");
+
+  const argsText = templateArgs(tpl as unknown as Template, Number(d[3]), Number(d[2]));
+  const result = await publishTraining(bot.api, team, user.id, argsText);
+  done(teamId, result === "ok" ? "created" : result);
 }

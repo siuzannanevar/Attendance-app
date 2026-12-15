@@ -9,6 +9,7 @@ import { weekdayShort } from "@/bot/format";
 import { LOCALES, type Lang } from "@/bot/i18n";
 import { loadSeatsMany, splitSeats, type Seat } from "@/lib/seats";
 import { loadWho } from "@/lib/who";
+import { listTemplates } from "@/lib/templates";
 import TeamCalendar, { type CalItem, type CalKind } from "@/components/TeamCalendar";
 import { createEventAction, deleteEventAction, toggleEventReminderAction } from "./event-actions";
 import StatsTab, { monthOf } from "./StatsTab";
@@ -17,8 +18,11 @@ import {
   addScheduleAction,
   answerAction,
   cancelTrainingAction,
+  createFromTemplateAction,
   createTrainingAction,
   deleteSlotAction,
+  deleteTemplateAction,
+  saveTemplateAction,
   updateSlotAction,
   removeGuestAction,
   removeMemberAction,
@@ -79,6 +83,10 @@ const NOTICES: Record<string, { key: WebKey; ok: boolean }> = {
   event_created: { key: "n_event_created", ok: true },
   event_deleted: { key: "n_event_deleted", ok: true },
   stats_saved: { key: "n_stats_saved", ok: true },
+  tpl_saved: { key: "n_tpl_saved", ok: true },
+  tpl_deleted: { key: "n_tpl_deleted", ok: true },
+  tpl_badname: { key: "n_tpl_badname", ok: false },
+  tpl_badmap: { key: "n_badmap", ok: false },
 };
 
 // Части даты для «карточки-календаря»
@@ -124,6 +132,7 @@ export default async function TeamPage(props: {
     event_created: "calendar", event_deleted: "calendar", event_badmap: "calendar", event_badreg: "calendar",
     remind_on: "calendar", remind_off: "calendar", event_need_deadline: "calendar", event_deadline_past: "calendar",
     stats_saved: "stats",
+    tpl_saved: "schedule", tpl_deleted: "schedule", tpl_badname: "schedule", tpl_badmap: "schedule",
   };
   const editId = isAdmin && edit && /^\d+$/.test(edit) ? edit : null; // какой день расписания сейчас правится
   const wanted = tabParam ?? (n ? TAB_BY_NOTICE[n] : undefined);
@@ -147,6 +156,9 @@ export default async function TeamPage(props: {
     from schedules
     where team_id = ${team.id} and active
     order by weekday, start_time`;
+
+  // Заготовки разовых тренировок видит и меняет только организатор
+  const templates = isAdmin ? await listTemplates(team.id) : [];
 
   const trainings = await sql`
     select tr.id, tr.starts_at, tr.place, tr.map_url, tr.needed_players,
@@ -521,6 +533,37 @@ export default async function TeamPage(props: {
                   {wt(lang, "f_map_url")}
                   <input type="url" name="map_url" maxLength={500} placeholder="https://maps.app.goo.gl/…" />
                 </label>
+                <div>
+                  <button type="submit" className="btn btn-primary">
+                    {wt(lang, "f_create")}
+                  </button>
+                </div>
+              </form>
+            </details>
+          )}
+
+          {isAdmin && templates.length > 0 && (
+            <details className="panel">
+              <summary className="btn">{wt(lang, "tpl_use")}</summary>
+              <form action={createFromTemplateAction} className="form">
+                <input type="hidden" name="team" value={team.id} />
+                <label className="field">
+                  {wt(lang, "f_tpl_pick")}
+                  <select name="template" required>
+                    {templates.map((tp) => (
+                      <option key={tp.id} value={tp.id}>
+                        {[tp.name, String(tp.start_time).slice(0, 5), tp.needed_players ? String(tp.needed_players) : null, tp.place]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  {wt(lang, "f_date")}
+                  <input type="date" name="date" min={today} required />
+                </label>
+                <p className="faint small">{wt(lang, "tpl_use_hint")}</p>
                 <div>
                   <button type="submit" className="btn btn-primary">
                     {wt(lang, "f_create")}
@@ -941,6 +984,82 @@ export default async function TeamPage(props: {
                 </div>
               </form>
             </details>
+          )}
+
+          {isAdmin && (
+            <>
+              <div className="section-head" style={{ marginTop: 28 }}>
+                <h2 className="section-title">{wt(lang, "tpl_title")}</h2>
+                {templates.length > 0 && <span className="section-count">{templates.length}</span>}
+              </div>
+              <p className="faint small" style={{ marginBottom: 12 }}>
+                {wt(lang, "tpl_hint")}
+              </p>
+              {templates.length === 0 ? (
+                <div className="card empty">{wt(lang, "tpl_empty")}</div>
+              ) : (
+                <div className="group">
+                  {templates.map((tp) => (
+                    <div key={tp.id} className="group-row">
+                      <span className="row-title">{tp.name}</span>
+                      <span className="row-meta">
+                        {[String(tp.start_time).slice(0, 5), tp.needed_players ? String(tp.needed_players) : null, tp.place]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                      {tp.map_url && (
+                        <a className="map-link" href={tp.map_url} target="_blank" rel="noopener noreferrer">
+                          📍 {wt(lang, "map_open")}
+                        </a>
+                      )}
+                      <span className="faint small">{wt(lang, "tpl_bot_cmd", { name: tp.name })}</span>
+                      <form action={deleteTemplateAction} className="row-action">
+                        <input type="hidden" name="team" value={team.id} />
+                        <input type="hidden" name="template" value={tp.id} />
+                        <button type="submit" className="btn-text btn-danger-text">
+                          {wt(lang, "btn_delete_tpl")}
+                        </button>
+                      </form>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <details className="panel">
+                <summary className="btn btn-add">{wt(lang, "tpl_add")}</summary>
+                <form action={saveTemplateAction} className="form">
+                  <input type="hidden" name="team" value={team.id} />
+                  <label className="field">
+                    {wt(lang, "f_tpl_name")}
+                    <input type="text" name="name" maxLength={20} pattern="[\p{L}\d_\-]{1,20}" required />
+                    <span className="muted small">{wt(lang, "f_tpl_name_hint")}</span>
+                  </label>
+                  <div className="form-row">
+                    <label className="field">
+                      {wt(lang, "f_time")}
+                      <input type="time" name="time" defaultValue="19:00" required />
+                    </label>
+                    <label className="field">
+                      {wt(lang, "f_need")}
+                      <input type="number" name="need" min={0} max={999} defaultValue={12} />
+                      <span className="muted small">{wt(lang, "f_need_hint")}</span>
+                    </label>
+                  </div>
+                  <label className="field">
+                    {wt(lang, "f_place")}
+                    <input type="text" name="place" maxLength={100} />
+                  </label>
+                  <label className="field">
+                    {wt(lang, "f_map_url")}
+                    <input type="url" name="map_url" maxLength={500} placeholder="https://maps.app.goo.gl/…" />
+                  </label>
+                  <div>
+                    <button type="submit" className="btn btn-primary">
+                      {wt(lang, "f_tpl_save")}
+                    </button>
+                  </div>
+                </form>
+              </details>
+            </>
           )}
 
           {isAdmin && (

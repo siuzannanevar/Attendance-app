@@ -123,7 +123,7 @@ function parseArgs(text: string) {
   };
 }
 
-type PublishResult = "ok" | "format" | "baddate" | "nodate" | "nogroup" | "postfail";
+export type PublishResult = "ok" | "format" | "baddate" | "nodate" | "nogroup" | "postfail";
 type TeamRow = Record<string, any>;
 
 // Создаёт тренировку и публикует опрос в привязанной группе команды
@@ -165,7 +165,7 @@ export async function publishTraining(
   return "ok";
 }
 
-function errorText(lang: Lang, result: PublishResult, teamName: string): string {
+export function errorText(lang: Lang, result: PublishResult, teamName: string): string {
   switch (result) {
     case "format":
       return t(lang, "newtraining_format");
