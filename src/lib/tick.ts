@@ -17,6 +17,9 @@ function isRetryable(e: unknown): boolean {
 // Не зависит от remind_hours_before команды: тот управляет только предупреждением организаторов (шаг C).
 const RESERVE_ASK_HOURS_BEFORE = 24;
 
+// Сколько часов запасному даётся на ответ. Не ответил за это время (или отказался), его заменяет следующий в очереди.
+const RESERVE_ANSWER_HOURS = 1;
+
 // «Тик» планировщика. Безопасно вызывать сколько угодно раз: повторно ничего не отправит.
 //  A) создаёт ближайшие тренировки по расписанию (на 14 дней вперёд);
 //  B) публикует опросы, у которых наступило время;
@@ -212,7 +215,7 @@ export async function runTick(api: Api, onlyTeamId?: string | number) {
   // ---------- E. Запасные: при недоборе бот сам пишет им лично, по очереди из списка запасных.
   // Порядок: сначала места занимают те, кто нажал «Иду», затем очередь (loadSeats считает и очередь),
   // и только если даже с очередью людей меньше нужного, за 24 часа до тренировки пишем запасным.
-  // Спрашиваем столько человек, сколько не хватает. Кто отказался или не ответил за 2 часа, того заменяет следующий.
+  // Спрашиваем столько человек, сколько не хватает. Кто отказался или не ответил за RESERVE_ANSWER_HOURS (1 час), того заменяет следующий.
   const short = await sql`
     select tr.id, tr.team_id, tr.needed_players, tr.starts_at,
            tm.name as team_name, tm.timezone, tm.language
@@ -229,10 +232,10 @@ export async function runTick(api: Api, onlyTeamId?: string | number) {
       const missing = Number(tr.needed_players) - (await loadSeats(tr.id)).length;
       if (missing <= 0) continue;
 
-      // Уже спросили, ответа ждём (не дольше 2 часов)
+      // Уже спросили, ответа ждём (не дольше RESERVE_ANSWER_HOURS)
       const [waiting] = await sql`
         select count(*)::int as n from reserve_asks a
-        where a.training_id = ${tr.id} and a.asked_at > now() - interval '2 hours'
+        where a.training_id = ${tr.id} and a.asked_at > now() - make_interval(hours => ${RESERVE_ANSWER_HOURS}::int)
           and not exists (
             select 1 from rsvps r
             where r.training_id = a.training_id and r.user_id = a.user_id and r.status in ('going', 'not_going'))`;
@@ -274,7 +277,7 @@ export async function runTick(api: Api, onlyTeamId?: string | number) {
           } else {
             // не удалось написать (не открывал бота): не ждём его ответа, следующий запасной будет спрошен
             await sql`
-              update reserve_asks set asked_at = now() - interval '3 hours'
+              update reserve_asks set asked_at = now() - make_interval(hours => ${RESERVE_ANSWER_HOURS + 1}::int)
               where training_id = ${tr.id} and user_id = ${c.id}`;
           }
         }
