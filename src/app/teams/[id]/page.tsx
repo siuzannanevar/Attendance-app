@@ -769,11 +769,11 @@ export default async function TeamPage(props: {
                         <div className="form-row">
                           <label className="field">
                             {wt(lang, "f_guests_count")}
-                            <input type="number" name="count" min={1} max={5} defaultValue={1} required />
+                            <input type="number" name="count" min={1} max={12} defaultValue={1} required />
                           </label>
                           <label className="field">
                             {wt(lang, "f_guest_names")}
-                            <input type="text" name="names" maxLength={200} />
+                            <input type="text" name="names" maxLength={500} />
                           </label>
                         </div>
                         <div>

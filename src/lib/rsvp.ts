@@ -3,7 +3,7 @@ import { sql } from "@/lib/db";
 import { render } from "@/bot/trainings";
 import { t, isLang, type Lang } from "@/bot/i18n";
 import { formatWhen } from "@/bot/format";
-import { loadSeats, splitSeats, type Seat } from "@/lib/seats";
+import { loadSeats, splitSeats, type Seat, MAX_GUESTS } from "@/lib/seats";
 
 export type AnswerResult =
   | "ok" | "same" | "notfound" | "past" | "cancelled" | "notmember" | "toomany";
@@ -245,10 +245,10 @@ export async function addGuests(
   const cap = tr.needed_players ? Number(tr.needed_players) : 0;
   const me = String(userId);
 
-  const list = names.slice(0, 5);
+  const list = names.slice(0, MAX_GUESTS);
   const [{ c }] = await sql`
     select count(*)::int as c from rsvp_guests where training_id = ${trainingId} and host_id = ${userId}`;
-  if (list.length === 0 || c + list.length > 10) return { result: "toomany" };
+  if (list.length === 0 || c + list.length > MAX_GUESTS) return { result: "toomany" };
 
   const [current] = await sql`
     select status from rsvps where training_id = ${trainingId} and user_id = ${userId}`;

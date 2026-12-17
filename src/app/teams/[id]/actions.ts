@@ -10,7 +10,7 @@ import { runAction } from "@/bot/schedule";
 import { isLang, t, type Lang } from "@/bot/i18n";
 import { addGuests, applyAnswer, cancelTraining, removeGuest } from "@/lib/rsvp";
 import { autoAttendanceByDay, todayIn } from "@/lib/attendance";
-import { parseGuestNames } from "@/lib/seats";
+import { MAX_GUESTS, parseGuestNames } from "@/lib/seats";
 import { runTick } from "@/lib/tick";
 import { normalizeMapUrl } from "@/lib/map-url";
 import { updateSlot } from "@/lib/slots";
@@ -286,7 +286,7 @@ export async function addGuestsAction(formData: FormData): Promise<void> {
   const { user } = await requireMember(teamId, false);
   if (!/^\d+$/.test(trainingId)) done(teamId, "err");
 
-  const count = Math.max(1, Math.min(5, Number(formData.get("count") ?? 1) || 1));
+  const count = Math.max(1, Math.min(MAX_GUESTS, Number(formData.get("count") ?? 1) || 1));
   const names = parseGuestNames(String(formData.get("names") ?? ""), count);
 
   const res = await addGuests(bot.api, user.id, trainingId, names, teamId);

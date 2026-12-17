@@ -240,7 +240,7 @@ const ru = {
   guests_names_ask:
     "Напишите имена гостей через запятую (например: Аня, Борис) или нажмите «Без имён».",
   guests_done: "Готово. Гостей: {n}. Мест подтверждено: {in}, в очереди: {queued}.",
-  guests_toomany: "Слишком много гостей: максимум 10 на тренировку.",
+  guests_toomany: "Слишком много гостей: максимум 12 на тренировку.",
   guests_yours: "Ваши гости на этой тренировке (нажмите, чтобы убрать):",
   btn_remove_guest: "❌ {name}",
   guest_removed: "Гость убран.",
@@ -476,7 +476,7 @@ const en: typeof ru = {
   guests_names_ask:
     "Send the guests' names separated by commas (e.g. Anna, Boris) or press “No names”.",
   guests_done: "Done. Guests: {n}. Spots confirmed: {in}, on the waiting list: {queued}.",
-  guests_toomany: "Too many guests: 10 per training at most.",
+  guests_toomany: "Too many guests: 12 per training at most.",
   guests_yours: "Your guests for this training (tap to remove):",
   btn_remove_guest: "❌ {name}",
   guest_removed: "Guest removed.",
@@ -712,7 +712,7 @@ const et: typeof ru = {
   guests_names_ask:
     "Saada külaliste nimed komadega eraldatult (nt Anna, Boris) või vajuta „Ilma nimedeta”.",
   guests_done: "Valmis. Külalisi: {n}. Kohti kinnitatud: {in}, ootejärjekorras: {queued}.",
-  guests_toomany: "Liiga palju külalisi: maksimaalselt 10 treeningu kohta.",
+  guests_toomany: "Liiga palju külalisi: maksimaalselt 12 treeningu kohta.",
   guests_yours: "Sinu külalised sellel treeningul (vajuta, et eemaldada):",
   btn_remove_guest: "❌ {name}",
   guest_removed: "Külaline eemaldatud.",

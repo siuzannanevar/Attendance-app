@@ -56,11 +56,13 @@ export function splitSeats(seats: Seat[], cap: number) {
 }
 
 // «Аня, Борис» → ["Аня", "Борис"]; если имён меньше, чем гостей, остальные без имени (null)
+export const MAX_GUESTS = 12; // максимум гостей от одного участника на тренировку
+
 export function parseGuestNames(text: string, count: number): (string | null)[] {
   const names = text
     .split(/[,;\n]/)
     .map((s) => s.replace(/\s+/g, " ").trim().slice(0, 40))
     .filter(Boolean);
-  const n = Math.min(5, Math.max(count, names.length));
+  const n = Math.min(MAX_GUESTS, Math.max(count, names.length));
   return Array.from({ length: n }, (_, i) => names[i] ?? null);
 }

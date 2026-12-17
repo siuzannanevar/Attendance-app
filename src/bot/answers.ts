@@ -5,7 +5,7 @@ import { ensureUser } from "./helpers";
 import { t, type Lang } from "./i18n";
 import { render, isReserve } from "./trainings";
 import { formatWhen } from "./format";
-import { parseGuestNames } from "@/lib/seats";
+import { MAX_GUESTS, parseGuestNames } from "@/lib/seats";
 import { addGuests, applyAnswer, removeGuest, type AnswerStatus } from "@/lib/rsvp";
 
 // Сообщение о результате «Иду с кем-то»
@@ -36,8 +36,10 @@ async function guestsMenu(user: { id: string; lang: Lang }, trainingId: string, 
     order by created_at, id`;
 
   const kb = new InlineKeyboard();
-  for (let n = 1; n <= 5; n++) kb.text(String(n), `gn:${trainingId}:${n}`);
-  kb.row();
+  for (let n = 1; n <= MAX_GUESTS; n++) {
+    kb.text(String(n), `gn:${trainingId}:${n}`);
+    if (n % 4 === 0) kb.row(); // по 4 кнопки в ряд, иначе цифры не видно
+  }
   for (const g of mine) {
     kb.text(t(user.lang, "btn_remove_guest", { name: g.name || t(user.lang, "guest_unnamed") }), `rg:${trainingId}:${g.id}`).row();
   }
@@ -149,7 +151,7 @@ export function registerAnswers(bot: Bot) {
   });
 
   // Выбрано число гостей → спрашиваем имена
-  bot.callbackQuery(/^gn:(\d+):([1-5])$/, async (ctx) => {
+  bot.callbackQuery(/^gn:(\d+):([1-9]|1[0-2])$/, async (ctx) => {
     const match = ctx.match as RegExpMatchArray;
     const trainingId = match[1];
     const n = match[2];
@@ -165,7 +167,7 @@ export function registerAnswers(bot: Bot) {
   });
 
   // «Без имён»
-  bot.callbackQuery(/^gs:(\d+):([1-5])$/, async (ctx) => {
+  bot.callbackQuery(/^gs:(\d+):([1-9]|1[0-2])$/, async (ctx) => {
     const match = ctx.match as RegExpMatchArray;
     const trainingId = match[1];
     const n = Number(match[2]);
@@ -197,7 +199,7 @@ export function registerAnswers(bot: Bot) {
     if (ctx.chat.type !== "private" || ctx.message.text.startsWith("/")) return next();
     const user = await ensureUser(ctx);
     const [u] = await sql`select pending_action from users where id = ${user.id}`;
-    const m = u?.pending_action ? String(u.pending_action).match(/^guests\|(\d+)\|([1-5])$/) : null;
+    const m = u?.pending_action ? String(u.pending_action).match(/^guests\|(\d+)\|([1-9]|1[0-2])$/) : null;
     if (!m) return next();
 
     await sql`update users set pending_action = null where id = ${user.id}`;
